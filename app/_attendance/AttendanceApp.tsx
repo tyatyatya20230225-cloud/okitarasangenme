@@ -30,22 +30,40 @@ function writeId(id: string | null) {
   } catch {}
 }
 
+// サーバーの返事を読む。JSON 以外（エラーページや空の返事）でもわかりやすいメッセージにする
+async function readJson(res: Response, fallback: string): Promise<UserData> {
+  let json: { error?: string } & Partial<UserData>;
+  try {
+    json = await res.json();
+  } catch {
+    throw new Error(`サーバーでエラーが発生しました（${res.status}）。時間をおいてもう一度試してください。`);
+  }
+  if (!res.ok) throw new Error(json.error ?? `${fallback}（${res.status}）`);
+  return json as UserData;
+}
+
 async function api(body: Record<string, unknown>): Promise<UserData> {
-  const res = await fetch("/api/attendance", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error ?? "保存に失敗しました");
-  return json;
+  let res: Response;
+  try {
+    res = await fetch("/api/attendance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("通信できませんでした。電波の良いところでもう一度試してください。");
+  }
+  return readJson(res, "保存に失敗しました");
 }
 
 async function fetchUser(id: string): Promise<UserData> {
-  const res = await fetch(`/api/attendance?id=${encodeURIComponent(id)}`, { cache: "no-store" });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error ?? "読み込みに失敗しました");
-  return json;
+  let res: Response;
+  try {
+    res = await fetch(`/api/attendance?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+  } catch {
+    throw new Error("通信できませんでした。電波の良いところでもう一度試してください。");
+  }
+  return readJson(res, "読み込みに失敗しました");
 }
 
 const TABS: { key: Tab; icon: Parameters<typeof Icon>[0]["name"]; label: string }[] = [
