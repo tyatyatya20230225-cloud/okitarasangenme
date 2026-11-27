@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Dela_Gothic_One, Orbitron, Zen_Kaku_Gothic_New } from "next/font/google";
+import { THEME_BOOT_SCRIPT } from "@/lib/attendance/theme-boot";
 import "./globals.css";
 
 // 本文：すっきりしたゴシック
@@ -34,12 +35,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07070b",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#07070b" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f3f8" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ja" className={`h-full antialiased ${body.variable} ${display.variable} ${tech.variable}`}>
+    <html lang="ja" suppressHydrationWarning className={`h-full antialiased ${body.variable} ${display.variable} ${tech.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

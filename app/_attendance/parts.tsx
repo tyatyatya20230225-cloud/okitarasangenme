@@ -21,7 +21,7 @@ export const STATUS_META: Record<Status | "cancel", { label: string; short: stri
 
 export function Card({ children, className = "", accent = "bg-neon" }: { children: React.ReactNode; className?: string; accent?: string }) {
   return (
-    <section className={`relative overflow-hidden rounded-2xl border border-line bg-panel/90 p-5 shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur ${className}`}>
+    <section className={`relative overflow-hidden rounded-2xl border border-line bg-panel/90 p-5 shadow-[0_12px_32px_var(--card-shadow)] backdrop-blur ${className}`}>
       <span className={`absolute left-5 top-0 h-[3px] w-12 rounded-b ${accent}`} />
       {children}
     </section>
@@ -75,11 +75,21 @@ export function Stepper({
   );
 }
 
+// 色を光らせる影（ライトモードでは控えめに）
+export function glowOf(color: string, pct: number): string {
+  return `color-mix(in srgb, ${color} calc(${pct}% * var(--glow)), transparent)`;
+}
+
+// キャラのテーマ色を文字に使うとき（ライトモードでは暗めにして読みやすく）
+export function accentText(accent: string): string {
+  return `color-mix(in srgb, ${accent} var(--accent-text), black)`;
+}
+
 export function rateColor(rate: number | null, required: number): string {
-  if (rate === null) return "#8a8aa3";
-  if (rate >= required + 5) return "#a6ff3d";
-  if (rate >= required) return "#ffb020";
-  return "#ff3b5c";
+  if (rate === null) return "var(--mute)";
+  if (rate >= required + 5) return "var(--volt)";
+  if (rate >= required) return "var(--amber)";
+  return "var(--hot)";
 }
 
 // 横棒の出席率メーター（基準線つき）
@@ -89,7 +99,7 @@ export function RateBar({ rate, required }: { rate: number | null; required: num
     <div className="relative h-2.5 rounded-full bg-line">
       <div
         className="h-full rounded-full transition-[width] duration-700"
-        style={{ width: `${rate ?? 0}%`, background: color, boxShadow: `0 0 10px ${color}aa` }}
+        style={{ width: `${rate ?? 0}%`, background: color, boxShadow: `0 0 10px ${glowOf(color, 65)}` }}
       />
       <span className="absolute -top-1 h-4.5 w-0.5 rounded bg-fg" style={{ left: `${required}%` }} />
     </div>

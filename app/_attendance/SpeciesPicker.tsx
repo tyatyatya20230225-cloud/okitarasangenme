@@ -2,6 +2,7 @@
 
 import { SPECIES, speciesInfo, type SpeciesId } from "@/lib/attendance/species";
 import Character from "./Character";
+import { accentText } from "./parts";
 
 const EVOLUTION = [
   { stage: "egg", level: 1, label: "CORE" },
@@ -24,12 +25,12 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
               aria-pressed={on}
               onClick={() => onChange(s.id)}
               className="rounded-xl border bg-ink/60 px-0.5 pb-1.5 pt-1 transition active:scale-95"
-              style={on ? { borderColor: s.accent, boxShadow: `0 0 14px ${s.accent}66` } : { borderColor: "#262634" }}
+              style={on ? { borderColor: s.accent, boxShadow: `0 0 14px ${s.accent}66` } : { borderColor: "var(--line)" }}
             >
               <div className="aspect-square w-full">
                 <Character species={s.id} stage="kid" level={6} mood="happy" animate={on} />
               </div>
-              <span className="block whitespace-nowrap text-[11px] font-black leading-none" style={{ color: on ? s.accent : "#8a8aa3" }}>
+              <span className="block whitespace-nowrap text-[11px] font-black leading-none" style={{ color: on ? accentText(s.accent) : "var(--mute)" }}>
                 {s.label}
               </span>
             </button>
@@ -38,7 +39,7 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
       </div>
       <div className="mt-2 rounded-xl border border-line bg-ink/60 px-3 py-2.5">
         <p className="text-xs">
-          <span className="font-tech font-bold tracking-widest" style={{ color: selected.accent }}>
+          <span className="font-tech font-bold tracking-widest" style={{ color: accentText(selected.accent) }}>
             {selected.name}
           </span>
           <span className="ml-2 text-mute">{selected.desc}</span>

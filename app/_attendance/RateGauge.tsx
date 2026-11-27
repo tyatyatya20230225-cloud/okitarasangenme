@@ -1,4 +1,4 @@
-import { rateColor } from "./parts";
+import { glowOf, rateColor } from "./parts";
 
 const R = 78;
 const C = 2 * Math.PI * R;
@@ -23,33 +23,32 @@ export default function RateGauge({ rate, required }: { rate: number | null; req
             y1={100 + 94 * Math.sin(a)}
             x2={100 + (i % 5 ? 90 : 87) * Math.cos(a)}
             y2={100 + (i % 5 ? 90 : 87) * Math.sin(a)}
-            stroke="#3a3a4c"
+            style={{ stroke: "var(--line)" }}
             strokeWidth={1.5}
           />
         );
       })}
-      <circle cx={100} cy={100} r={R} fill="none" stroke="#1c1c28" strokeWidth={14} />
+      <circle cx={100} cy={100} r={R} fill="none" style={{ stroke: "var(--panel2)" }} strokeWidth={14} />
       <circle
         cx={100}
         cy={100}
         r={R}
         fill="none"
-        stroke={color}
+        style={{ stroke: color, filter: `drop-shadow(0 0 6px ${glowOf(color, 100)})` }}
         strokeWidth={14}
         strokeLinecap="round"
         strokeDasharray={`${(C * value) / 100} ${C}`}
         transform="rotate(-90 100 100)"
-        style={{ filter: `drop-shadow(0 0 6px ${color})` }}
         className="transition-[stroke-dasharray] duration-700"
       />
-      <line x1={mx1} y1={my1} x2={mx2} y2={my2} stroke="#ececf4" strokeWidth={3} strokeLinecap="round" />
-      <text x={100} y={102} textAnchor="middle" fontSize={34} fontWeight={900} fill="#ececf4" className="font-tech">
+      <line x1={mx1} y1={my1} x2={mx2} y2={my2} style={{ stroke: "var(--fg)" }} strokeWidth={3} strokeLinecap="round" />
+      <text x={100} y={102} textAnchor="middle" fontSize={34} fontWeight={900} style={{ fill: "var(--fg)" }} className="font-tech">
         {rate === null ? "--" : value.toFixed(1)}
-        <tspan fontSize={14} fill="#8a8aa3">
+        <tspan fontSize={14} style={{ fill: "var(--mute)" }}>
           %
         </tspan>
       </text>
-      <text x={100} y={126} textAnchor="middle" fontSize={10} letterSpacing={2} fill="#8a8aa3" className="font-tech">
+      <text x={100} y={126} textAnchor="middle" fontSize={10} letterSpacing={2} style={{ fill: "var(--mute)" }} className="font-tech">
         BORDER {required}%
       </text>
     </svg>

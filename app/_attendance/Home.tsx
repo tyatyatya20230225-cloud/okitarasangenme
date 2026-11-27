@@ -20,7 +20,7 @@ import { speciesInfo, normalizeSpecies } from "@/lib/attendance/species";
 import type { DayRecord, Status, UserData } from "@/lib/attendance/types";
 import Character from "./Character";
 import RateGauge from "./RateGauge";
-import { Card, RateBar, RecordEditor, STATUS_META, Title, btnGhost, btnPrimary, rateColor, type Send } from "./parts";
+import { Card, RateBar, RecordEditor, STATUS_META, Title, accentText, btnGhost, btnPrimary, rateColor, type Send } from "./parts";
 
 export type Tab = "home" | "subjects" | "timetable" | "log" | "settings";
 
@@ -72,7 +72,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
       {/* キャラクター */}
       <Card>
         <div className="flex items-center justify-between">
-          <span className="rounded border px-2 py-0.5 font-tech text-[10px] font-bold tracking-[0.2em]" style={{ color: accent, borderColor: accent }}>
+          <span className="rounded border px-2 py-0.5 font-tech text-[10px] font-bold tracking-[0.2em]" style={{ color: accentText(accent), borderColor: accentText(accent) }}>
             {STAGE_LABEL[stage]}
           </span>
           {s.streak > 0 && <span className="font-tech text-xs font-bold text-amber">STREAK ×{s.streak}</span>}
@@ -94,7 +94,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
           </span>
         </div>
         <p className="mt-3 rounded-lg border border-line bg-ink/60 px-3 py-2 text-sm">
-          <span className="mr-1 font-tech" style={{ color: accent }}>
+          <span className="mr-1 font-tech" style={{ color: accentText(accent) }}>
             &gt;
           </span>
           {speech(s, !!todayRec, mood)}

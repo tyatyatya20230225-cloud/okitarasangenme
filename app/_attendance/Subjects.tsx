@@ -3,7 +3,7 @@
 import { settingsOf, subjectStats, type SubjectStat } from "@/lib/attendance/calc";
 import type { UserData } from "@/lib/attendance/types";
 import type { Tab } from "./Home";
-import { Card, RateBar, Title, btnPrimary, rateColor } from "./parts";
+import { Card, RateBar, Title, btnPrimary, glowOf, rateColor } from "./parts";
 
 const LEVEL_META: Record<SubjectStat["level"], { tag: string; cls: string }> = {
   danger: { tag: "DANGER", cls: "border-hot text-hot" },
@@ -71,7 +71,7 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
                 <h3 className="mt-1.5 truncate font-display text-lg">{x.subject}</h3>
                 {x.weekly > 0 && <p className="text-[11px] text-mute">週{x.weekly}コマ</p>}
               </div>
-              <p className="shrink-0 font-tech text-3xl font-black" style={{ color: rateColor(x.rate, st.requiredRate), textShadow: `0 0 12px ${rateColor(x.rate, st.requiredRate)}66` }}>
+              <p className="shrink-0 font-tech text-3xl font-black" style={{ color: rateColor(x.rate, st.requiredRate), textShadow: `0 0 12px ${glowOf(rateColor(x.rate, st.requiredRate), 40)}` }}>
                 {x.rate === null ? "--" : x.rate.toFixed(1)}
                 <span className="text-sm text-mute">%</span>
               </p>

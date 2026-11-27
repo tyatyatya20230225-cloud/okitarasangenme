@@ -10,6 +10,7 @@ import Setup from "./Setup";
 import Subjects from "./Subjects";
 import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
 import { Card, Icon, Title, btnPrimary, type Send } from "./parts";
+import { ThemeButton } from "./theme";
 
 const KEY = "shusseki-user-id";
 
@@ -121,7 +122,10 @@ export default function AttendanceApp() {
   }
 
   return (
-    <div className="hud-bg flex flex-1 flex-col items-center px-4 pb-28 pt-8 font-body text-fg">
+    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-28 pt-12 font-body text-fg">
+      <div className="absolute right-4 top-3">
+        <ThemeButton />
+      </div>
       <header className="mb-6 text-center">
         <p className="font-tech text-[10px] font-bold tracking-[0.5em] text-neon">ATTENDANCE QUEST</p>
         <h1 className="mt-1 bg-linear-to-r from-neon via-fg to-violet bg-clip-text font-display text-4xl tracking-wider text-transparent drop-shadow-[0_0_18px_rgba(34,228,255,0.35)]">

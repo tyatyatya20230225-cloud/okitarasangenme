@@ -5,6 +5,7 @@ import { settingsOf } from "@/lib/attendance/calc";
 import { normalizeSpecies, type SpeciesId } from "@/lib/attendance/species";
 import type { Settings, UserData } from "@/lib/attendance/types";
 import SpeciesPicker from "./SpeciesPicker";
+import { ThemeSelector } from "./theme";
 import { Card, Stepper, Title, btnGhost, btnPrimary, inputCls, type Send } from "./parts";
 
 export function RuleFields({ value, onChange }: { value: Settings; onChange: (s: Settings) => void }) {
@@ -45,6 +46,12 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
             <SpeciesPicker value={species} onChange={setSpecies} />
           </div>
         </div>
+      </Card>
+
+      <Card>
+        <Title en="DISPLAY">表示モード</Title>
+        <ThemeSelector />
+        <p className="mt-2 text-[11px] text-mute">「自動」はスマホやPCの設定（ライト／ダーク）に合わせます。この端末だけに保存されます。</p>
       </Card>
 
       <Card>
