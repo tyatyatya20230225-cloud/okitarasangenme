@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { ID_RE, loadUser, saveUser } from "@/lib/attendance/store";
+import { DEFAULT_SPECIES, isSpecies } from "@/lib/attendance/species";
 import { DEFAULT_SETTINGS, type Settings, type UserData } from "@/lib/attendance/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
       id: randomUUID(),
       name: text(body.name, 20, "ななし"),
       charName: text(body.charName, 12, "もちまる"),
+      species: isSpecies(body.species) ? body.species : DEFAULT_SPECIES,
       settings: readSettings(body.settings, DEFAULT_SETTINGS),
       records: {},
       createdAt: new Date().toISOString(),
@@ -82,6 +84,7 @@ export async function POST(req: NextRequest) {
     case "settings": {
       data.name = text(body.name, 20, data.name);
       data.charName = text(body.charName, 12, data.charName);
+      if (isSpecies(body.species)) data.species = body.species;
       data.settings = readSettings(body.settings, data.settings);
       break;
     }

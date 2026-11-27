@@ -13,6 +13,7 @@ import {
   type Summary,
 } from "@/lib/attendance/calc";
 import { DEFAULT_SETTINGS, type DayRecord, type Settings, type UserData } from "@/lib/attendance/types";
+import { DEFAULT_SPECIES, SPECIES, type SpeciesId } from "@/lib/attendance/species";
 import Character from "./Character";
 import RateGauge from "./RateGauge";
 import { Card, RecordEditor, Stepper, type RecordValues } from "./parts";
@@ -113,10 +114,27 @@ export default function AttendanceApp() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center bg-linear-to-b from-sky-100 via-violet-50 to-pink-100 px-4 pb-28 pt-8 text-[#3b2f4a]">
+    <div className="flex flex-1 flex-col items-center bg-linear-to-b from-sky-100 via-violet-50 to-pink-100 px-4 pb-28 pt-8 font-rounded text-[#3b2f4a]">
       <header className="mb-6 text-center">
-        <p className="text-xs font-bold tracking-[0.4em] text-violet-500">ATTENDANCE QUEST</p>
-        <h1 className="mt-1 text-3xl font-black tracking-wider">しゅっせき育成</h1>
+        <p className="inline-block -rotate-2 rounded-full bg-yellow-300 px-3 py-0.5 text-[11px] font-extrabold tracking-[0.3em] text-[#3b2f4a] shadow-[0_2px_0_#3b2f4a]">
+          ATTENDANCE QUEST
+        </p>
+        <h1 className="mt-2 font-pop text-4xl tracking-wide" aria-label="しゅっせき育成">
+          {[..."しゅっせき育成"].map((ch, i) => (
+            <span
+              key={i}
+              aria-hidden
+              className="inline-block [-webkit-text-stroke:6px_#3b2f4a] [paint-order:stroke_fill]"
+              style={{
+                color: ["#ff6b8f", "#ffb020", "#3ccf8e", "#4fb0ee", "#8f6bff", "#ff6b8f", "#ffb020"][i % 7],
+                transform: `rotate(${i % 2 ? 4 : -4}deg) translateY(${i % 2 ? 2 : -2}px)`,
+                textShadow: "0 4px 0 #3b2f4a",
+              }}
+            >
+              {ch}
+            </span>
+          ))}
+        </h1>
       </header>
 
       <main className="w-full max-w-md space-y-4">
@@ -213,9 +231,9 @@ function Home({ data, saving, send }: { data: UserData; saving: boolean; send: S
           <span className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 bg-violet-50" />
         </div>
         <div className="mx-auto h-48 w-48">
-          <Character stage={stage} level={lv.level} mood={mood} />
+          <Character species={data.species ?? DEFAULT_SPECIES} stage={stage} level={lv.level} mood={mood} />
         </div>
-        <p className="text-lg font-black">
+        <p className="text-lg font-pop">
           {data.charName}
           <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700">{STAGE_LABEL[stage]}</span>
         </p>
@@ -234,7 +252,7 @@ function Home({ data, saving, send }: { data: UserData; saving: boolean; send: S
       <TodayCheck key={today + (todayRec ? "r" : "n")} data={data} date={today} record={todayRec} saving={saving} send={send} />
 
       <Card>
-        <h2 className="mb-3 font-black">📊 いまの出席率</h2>
+        <h2 className="mb-3 font-pop">📊 いまの出席率</h2>
         <div className="flex items-center gap-4">
           <div className="h-36 w-36 shrink-0">
             <RateGauge rate={s.rate} required={data.settings.requiredRate} />
@@ -340,7 +358,7 @@ function TodayCheck({ data, date, record, saving, send }: { data: UserData; date
 
   return (
     <Card>
-      <h2 className="font-black">✅ 今日の出席チェック</h2>
+      <h2 className="font-pop">✅ 今日の出席チェック</h2>
       <p className="mb-3 text-xs text-[#7a7090]">{formatDate(date)}</p>
 
       {record && !detail ? (
@@ -413,7 +431,7 @@ function Log({ data, saving, send }: { data: UserData; saving: boolean; send: Se
   return (
     <>
       <Card>
-        <h2 className="mb-3 font-black">📝 過去の日を記録・修正</h2>
+        <h2 className="mb-3 font-pop">📝 過去の日を記録・修正</h2>
         <label className="mb-3 flex items-center justify-between gap-3 text-sm text-[#5d5370]">
           日付
           <input
@@ -436,7 +454,7 @@ function Log({ data, saving, send }: { data: UserData; saving: boolean; send: Se
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-black">📅 これまでの記録（{recs.length}日）</h2>
+        <h2 className="mb-3 font-pop">📅 これまでの記録（{recs.length}日）</h2>
         {recs.length === 0 && <p className="text-sm text-[#7a7090]">まだ記録がありません</p>}
         <ul className="divide-y divide-violet-50">
           {recs.map((r) => (
@@ -515,13 +533,14 @@ const input = "w-full rounded-xl border border-violet-200 px-3 py-2 font-bold";
 function SettingsView({ data, saving, send, onLogout }: { data: UserData; saving: boolean; send: Send; onLogout: () => void }) {
   const [name, setName] = useState(data.name);
   const [charName, setCharName] = useState(data.charName);
+  const [species, setSpecies] = useState<SpeciesId>(data.species ?? DEFAULT_SPECIES);
   const [settings, setSettings] = useState(data.settings);
   const [copied, setCopied] = useState(false);
 
   return (
     <>
       <Card>
-        <h2 className="mb-3 font-black">⚙️ せってい</h2>
+        <h2 className="mb-3 font-pop">⚙️ せってい</h2>
         <div className="space-y-3">
           <label className="block text-sm text-[#5d5370]">
             あなたのニックネーム
@@ -531,11 +550,15 @@ function SettingsView({ data, saving, send, onLogout }: { data: UserData; saving
             キャラの名前
             <input value={charName} maxLength={12} onChange={(e) => setCharName(e.target.value)} className={`${input} mt-1`} />
           </label>
+          <div>
+            <p className="mb-1 text-sm text-[#5d5370]">キャラの種類（育てたレベルはそのまま）</p>
+            <SpeciesPicker value={species} onChange={setSpecies} />
+          </div>
           <SettingsFields value={settings} onChange={setSettings} />
           <button
             type="button"
             disabled={saving}
-            onClick={() => send({ type: "settings", name, charName, settings }, "設定を保存したよ")}
+            onClick={() => send({ type: "settings", name, charName, species, settings }, "設定を保存したよ")}
             className="w-full rounded-2xl bg-violet-600 py-3 font-bold text-white shadow-[0_4px_0_#4c1d95] transition active:translate-y-1 active:shadow-none disabled:opacity-50"
           >
             保存する
@@ -544,7 +567,7 @@ function SettingsView({ data, saving, send, onLogout }: { data: UserData; saving
       </Card>
 
       <Card>
-        <h2 className="mb-2 font-black">🔑 引き継ぎコード</h2>
+        <h2 className="mb-2 font-pop">🔑 引き継ぎコード</h2>
         <p className="mb-2 text-xs text-[#7a7090]">スマホなど別の端末でこのコードを入れると、同じデータを開けます。他の人には教えないでね。</p>
         <code className="block break-all rounded-xl bg-violet-50 px-3 py-2 text-xs">{data.id}</code>
         <button
@@ -568,12 +591,67 @@ function SettingsView({ data, saving, send, onLogout }: { data: UserData; saving
   );
 }
 
+/* ---------------- キャラえらび ---------------- */
+
+const EVOLUTION = [
+  { stage: "egg", level: 1, label: "たまご" },
+  { stage: "baby", level: 3, label: "Lv.3" },
+  { stage: "kid", level: 6, label: "Lv.6" },
+  { stage: "adult", level: 10, label: "Lv.10" },
+] as const;
+
+function SpeciesPicker({ value, onChange }: { value: SpeciesId; onChange: (s: SpeciesId) => void }) {
+  const selected = SPECIES.find((s) => s.id === value) ?? SPECIES[0];
+  return (
+    <div>
+      <div className="grid grid-cols-5 gap-1.5">
+        {SPECIES.map((s) => {
+          const on = s.id === value;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(s.id)}
+              className={`rounded-2xl border-2 px-0.5 pb-1 pt-1.5 transition active:scale-95 ${on ? "border-violet-500 bg-violet-50 shadow-[0_3px_0_#8b5cf6]" : "border-violet-100 bg-white"}`}
+            >
+              <div className="mx-auto aspect-square w-full">
+                <Character species={s.id} stage="baby" level={3} mood="happy" animate={on} />
+              </div>
+              <span className="block text-[10px] font-extrabold leading-tight">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 rounded-2xl bg-violet-50 px-3 py-2">
+        <p className="text-xs font-bold">
+          {selected.emoji} {selected.label}：{selected.desc}
+        </p>
+        <div className="mt-1 flex items-end justify-between">
+          {EVOLUTION.map((e, i) => (
+            <div key={e.stage} className="flex items-end">
+              {i > 0 && <span className="mb-5 mr-1 text-xs text-violet-400">▶</span>}
+              <div className="text-center">
+                <div className="h-12 w-12">
+                  <Character species={value} stage={e.stage} level={e.level} mood="normal" animate={false} />
+                </div>
+                <span className="text-[10px] text-[#7a7090]">{e.label}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- はじめて ---------------- */
 
 function Setup({ onDone }: { onDone: (d: UserData) => void }) {
   const [mode, setMode] = useState<"new" | "code">("new");
   const [name, setName] = useState("");
   const [charName, setCharName] = useState("もちまる");
+  const [species, setSpecies] = useState<SpeciesId>(DEFAULT_SPECIES);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -583,7 +661,7 @@ function Setup({ onDone }: { onDone: (d: UserData) => void }) {
     setBusy(true);
     setError("");
     try {
-      onDone(await api({ type: "create", name, charName, settings }));
+      onDone(await api({ type: "create", name, charName, species, settings }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -606,7 +684,7 @@ function Setup({ onDone }: { onDone: (d: UserData) => void }) {
   return (
     <Card>
       <div className="mx-auto h-36 w-36">
-        <Character stage="egg" level={1} mood="normal" />
+        <Character species={species} stage="egg" level={1} mood="normal" />
       </div>
       <p className="mb-4 text-center text-sm">
         授業に出るとたまごが育つよ！
@@ -639,6 +717,10 @@ function Setup({ onDone }: { onDone: (d: UserData) => void }) {
             キャラの名前
             <input value={charName} maxLength={12} onChange={(e) => setCharName(e.target.value)} className={`${input} mt-1`} />
           </label>
+          <div>
+            <p className="mb-1 text-sm text-[#5d5370]">育てるキャラを選んでね</p>
+            <SpeciesPicker value={species} onChange={setSpecies} />
+          </div>
           <SettingsFields value={settings} onChange={setSettings} />
           <button
             type="button"

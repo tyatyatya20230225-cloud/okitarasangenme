@@ -1,3 +1,5 @@
+import type { SpeciesId } from "./species";
+
 // 1日分の出席記録（授業がない日は記録しない）
 export type DayRecord = {
   date: string; // YYYY-MM-DD
@@ -17,6 +19,7 @@ export type UserData = {
   id: string;
   name: string;
   charName: string;
+  species?: SpeciesId; // 以前のデータには無いので省略可（なければ mochi）
   settings: Settings;
   records: Record<string, DayRecord>;
   createdAt: string;
