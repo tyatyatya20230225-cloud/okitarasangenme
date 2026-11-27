@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { ID_RE, loadUser, saveUser } from "@/lib/attendance/store";
-import { DEFAULT_SPECIES, isSpecies } from "@/lib/attendance/species";
-import { DEFAULT_SETTINGS, type Settings, type UserData } from "@/lib/attendance/types";
+import { normalizeSpecies } from "@/lib/attendance/species";
+import { countPeriods } from "@/lib/attendance/calc";
+import { DEFAULT_SETTINGS, withDefaults, type PeriodRecord, type Settings, type Status, type Timetable, type UserData } from "@/lib/attendance/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES: Status[] = ["present", "late", "absent"];
+const MAX_PERIODS = 10;
 
 function int(v: unknown, min: number, max: number, fallback: number): number {
   const n = Math.round(Number(v));
@@ -24,7 +27,30 @@ function readSettings(v: unknown, base: Settings): Settings {
     komaPerDay: int(o.komaPerDay, 1, 12, base.komaPerDay),
     termTotal: int(o.termTotal, 0, 5000, base.termTotal),
     latePerAbsent: int(o.latePerAbsent, 0, 10, base.latePerAbsent),
+    termWeeks: int(o.termWeeks, 0, 52, base.termWeeks),
+    periodsPerDay: int(o.periodsPerDay, 1, MAX_PERIODS, base.periodsPerDay),
   };
+}
+
+function readTimetable(v: unknown, periods: number): Timetable {
+  const rows = Array.isArray(v) ? v : [];
+  return Array.from({ length: 7 }, (_, d) => {
+    const row = Array.isArray(rows[d]) ? rows[d] : [];
+    return Array.from({ length: periods }, (_, i) => (typeof row[i] === "string" ? row[i].trim().slice(0, 30) : ""));
+  });
+}
+
+function readPeriods(v: unknown): PeriodRecord[] {
+  if (!Array.isArray(v)) return [];
+  const byPeriod = new Map<number, PeriodRecord>();
+  for (const item of v.slice(0, MAX_PERIODS)) {
+    const o = (item ?? {}) as Record<string, unknown>;
+    const period = int(o.period, 1, MAX_PERIODS, 0);
+    const subject = text(o.subject, 30, "");
+    const status = STATUSES.find((s) => s === o.status);
+    if (period && subject && status) byPeriod.set(period, { period, subject, status });
+  }
+  return [...byPeriod.values()].sort((a, b) => a.period - b.period);
 }
 
 function bad(message: string, status = 400) {
@@ -48,12 +74,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.type === "create") {
+    const settings = readSettings(body.settings, DEFAULT_SETTINGS);
     const data: UserData = {
       id: randomUUID(),
       name: text(body.name, 20, "ななし"),
-      charName: text(body.charName, 12, "もちまる"),
-      species: isSpecies(body.species) ? body.species : DEFAULT_SPECIES,
-      settings: readSettings(body.settings, DEFAULT_SETTINGS),
+      charName: text(body.charName, 12, "ゼロ"),
+      species: normalizeSpecies(body.species),
+      timetable: readTimetable(body.timetable, settings.periodsPerDay),
+      settings,
       records: {},
       createdAt: new Date().toISOString(),
     };
@@ -65,27 +93,40 @@ export async function POST(req: NextRequest) {
   if (!ID_RE.test(id)) return bad("コードの形式が正しくありません");
   const data = await loadUser(id);
   if (!data) return bad("データが見つかりません", 404);
+  const current = withDefaults(data.settings);
 
   switch (body.type) {
     case "record": {
       const date = String(body.date ?? "");
       if (!DATE_RE.test(date)) return bad("日付が正しくありません");
-      const total = int(body.total, 1, 12, data.settings.komaPerDay);
-      const absent = int(body.absent, 0, total, 0);
-      const late = int(body.late, 0, total - absent, 0);
-      data.records[date] = { date, total, absent, late };
+      if (Array.isArray(body.periods)) {
+        // 時間割からのコマごとの記録
+        const periods = readPeriods(body.periods);
+        if (periods.length === 0) delete data.records[date];
+        else data.records[date] = { date, ...countPeriods(periods), periods };
+      } else {
+        // コマ数だけの記録（時間割がない日）
+        const total = int(body.total, 1, 12, current.komaPerDay);
+        const absent = int(body.absent, 0, total, 0);
+        const late = int(body.late, 0, total - absent, 0);
+        data.records[date] = { date, total, absent, late };
+      }
       break;
     }
     case "deleteRecord": {
-      const date = String(body.date ?? "");
-      delete data.records[date];
+      delete data.records[String(body.date ?? "")];
       break;
     }
     case "settings": {
       data.name = text(body.name, 20, data.name);
       data.charName = text(body.charName, 12, data.charName);
-      if (isSpecies(body.species)) data.species = body.species;
-      data.settings = readSettings(body.settings, data.settings);
+      if (body.species !== undefined) data.species = normalizeSpecies(body.species);
+      data.settings = readSettings(body.settings, current);
+      break;
+    }
+    case "timetable": {
+      data.settings = { ...current, periodsPerDay: int(body.periodsPerDay, 1, MAX_PERIODS, current.periodsPerDay) };
+      data.timetable = readTimetable(body.timetable, data.settings.periodsPerDay);
       break;
     }
     default:

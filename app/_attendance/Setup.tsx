@@ -1,0 +1,137 @@
+"use client";
+
+import { useState } from "react";
+import { DEFAULT_SPECIES, type SpeciesId } from "@/lib/attendance/species";
+import { DEFAULT_SETTINGS, emptyTimetable, type Settings, type UserData } from "@/lib/attendance/types";
+import Character from "./Character";
+import SpeciesPicker from "./SpeciesPicker";
+import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
+import { RuleFields } from "./SettingsView";
+import { Card, Title, btnGhost, btnPrimary, inputCls } from "./parts";
+
+const STEPS = ["PROFILE", "TIMETABLE", "RULES"] as const;
+
+export default function Setup({
+  onDone,
+  create,
+  login,
+}: {
+  onDone: (d: UserData) => void;
+  create: (body: Record<string, unknown>) => Promise<UserData>;
+  login: (code: string) => Promise<UserData>;
+}) {
+  const [mode, setMode] = useState<"new" | "code">("new");
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState("");
+  const [charName, setCharName] = useState("ゼロ");
+  const [species, setSpecies] = useState<SpeciesId>(DEFAULT_SPECIES);
+  const [tt, setTt] = useState<TimetableValue>({ timetable: emptyTimetable(DEFAULT_SETTINGS.periodsPerDay), periods: DEFAULT_SETTINGS.periodsPerDay });
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(fn: () => Promise<UserData>) {
+    setBusy(true);
+    setError("");
+    try {
+      onDone(await fn());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const filled = tt.timetable.flat().filter((s) => s.trim()).length;
+
+  return (
+    <Card>
+      {/* ステップ表示 */}
+      {mode === "new" && (
+        <div className="mb-5 flex items-center gap-1.5">
+          {STEPS.map((s, i) => (
+            <div key={s} className="flex-1">
+              <div className={`h-1 rounded-full ${i <= step ? "bg-neon shadow-[0_0_8px_rgba(34,228,255,0.7)]" : "bg-line"}`} />
+              <p className={`mt-1 font-tech text-[9px] tracking-widest ${i === step ? "text-neon" : "text-mute"}`}>
+                {i + 1}.{s}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="mb-3 rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
+
+      {mode === "code" ? (
+        <div className="space-y-3">
+          <Title en="TRANSFER">引き継ぎコードでログイン</Title>
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className={`${inputCls} font-mono text-xs`} />
+          <button type="button" disabled={busy || !code.trim()} onClick={() => run(() => login(code.trim().toLowerCase()))} className={btnPrimary}>
+            {busy ? "LOADING…" : "データを開く"}
+          </button>
+          <button type="button" onClick={() => setMode("new")} className="w-full text-xs font-bold text-mute">
+            ‹ 新しくはじめる
+          </button>
+        </div>
+      ) : step === 0 ? (
+        <div className="space-y-4">
+          <Title en="STEP 1">相棒を選べ</Title>
+          <div className="mx-auto h-36 w-36">
+            <Character species={species} stage="egg" level={1} mood="normal" />
+          </div>
+          <SpeciesPicker value={species} onChange={setSpecies} />
+          <label className="block text-sm text-mute">
+            キャラの名前
+            <input value={charName} maxLength={12} onChange={(e) => setCharName(e.target.value)} className={`${inputCls} mt-1`} />
+          </label>
+          <label className="block text-sm text-mute">
+            あなたのニックネーム
+            <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="例：たろう" className={`${inputCls} mt-1`} />
+          </label>
+          <button type="button" onClick={() => setStep(1)} className={btnPrimary}>
+            次へ：時間割の入力
+          </button>
+          <button type="button" onClick={() => setMode("code")} className="w-full text-xs font-bold text-mute">
+            引き継ぎコードを持っている
+          </button>
+        </div>
+      ) : step === 1 ? (
+        <div className="space-y-4">
+          <Title en="STEP 2" right={<span className="font-tech text-xs text-mute">{filled} SLOTS</span>}>
+            時間割を入力
+          </Title>
+          <p className="-mt-2 text-xs text-mute">曜日を切りかえて、各時限の科目名を入れてください。同じ科目は同じ名前で入れると、科目別に集計されます。</p>
+          <TimetableEditor value={tt} onChange={setTt} />
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <button type="button" onClick={() => setStep(0)} className={btnGhost}>
+              戻る
+            </button>
+            <button type="button" onClick={() => setStep(2)} className={btnPrimary}>
+              {filled ? "次へ：ルール設定" : "あとで入力する"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Title en="STEP 3">出席のルール</Title>
+          <p className="-mt-2 text-xs text-mute">学校のルールに合わせてください。あとから「設定」で変更できます。</p>
+          <RuleFields value={settings} onChange={setSettings} />
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <button type="button" onClick={() => setStep(1)} className={btnGhost}>
+              戻る
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => create({ type: "create", name, charName, species, timetable: tt.timetable, settings: { ...settings, periodsPerDay: tt.periods } }))}
+              className={btnPrimary}
+            >
+              {busy ? "BOOTING…" : "スタート"}
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}

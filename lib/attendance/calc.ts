@@ -1,4 +1,4 @@
-import type { DayRecord, UserData } from "./types";
+import { withDefaults, type DayRecord, type PeriodRecord, type Settings, type Timetable, type UserData } from "./types";
 
 export type Summary = {
   days: number;
@@ -9,7 +9,7 @@ export type Summary = {
   late: number;
   lateAsAbsent: number;
   rate: number | null; // %
-  canSkip: number | null; // 総コマ数が設定されているとき、あと何コマ休めるか（マイナスならアウト）
+  canSkip: number | null; // 学期全体であと何コマ休めるか（マイナスならアウト）
   needStreak: number; // 基準を下回っているとき、何コマ連続出席で回復するか
   streak: number; // 最新から数えて連続で「全部出席」した日数
   xp: number;
@@ -19,8 +19,55 @@ export function sortedRecords(data: UserData): DayRecord[] {
   return Object.values(data.records).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+export function settingsOf(data: UserData): Settings {
+  return withDefaults(data.settings);
+}
+
+/* ---------- 時間割 ---------- */
+
+export function slotsOf(tt: Timetable | undefined, weekday: number): { period: number; subject: string }[] {
+  const row = tt?.[weekday] ?? [];
+  return row.map((subject, i) => ({ period: i + 1, subject: subject.trim() })).filter((s) => s.subject);
+}
+
+export function weeklyCounts(tt: Timetable | undefined): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const row of tt ?? []) for (const s of row) if (s.trim()) m.set(s.trim(), (m.get(s.trim()) ?? 0) + 1);
+  return m;
+}
+
+export function subjectNames(data: UserData): string[] {
+  const names = new Set(weeklyCounts(data.timetable).keys());
+  for (const r of Object.values(data.records)) for (const p of r.periods ?? []) names.add(p.subject);
+  return [...names];
+}
+
+export function hasTimetable(data: UserData): boolean {
+  return weeklyCounts(data.timetable).size > 0;
+}
+
+/* ---------- 出席率の計算（全体・科目共通） ---------- */
+
+type Counts = { total: number; rawAbsent: number; late: number };
+
+function judge(c: Counts, s: Settings, termTotal: number) {
+  const lateAsAbsent = s.latePerAbsent > 0 ? Math.floor(c.late / s.latePerAbsent) : 0;
+  const absent = Math.min(c.total, c.rawAbsent + lateAsAbsent);
+  const attended = c.total - absent;
+  const rate = c.total > 0 ? (attended / c.total) * 100 : null;
+  const req = s.requiredRate / 100;
+
+  const canSkip = termTotal > 0 ? Math.floor(termTotal * (1 - req) + 1e-9) - absent : null;
+
+  let needStreak = 0;
+  if (c.total > 0 && attended / c.total < req) {
+    needStreak = req >= 1 ? Infinity : Math.ceil((req * c.total - attended) / (1 - req) - 1e-9);
+  }
+  return { absent, attended, rate, lateAsAbsent, canSkip, needStreak };
+}
+
 export function summarize(data: UserData): Summary {
-  const s = data.settings;
+  const s = settingsOf(data);
   const recs = sortedRecords(data);
 
   let total = 0;
@@ -43,38 +90,74 @@ export function summarize(data: UserData): Summary {
     if (perfect) xp += 10 + Math.min(running, 10) * 2;
   }
 
-  const lateAsAbsent = s.latePerAbsent > 0 ? Math.floor(late / s.latePerAbsent) : 0;
-  const absent = Math.min(total, rawAbsent + lateAsAbsent);
-  const attended = total - absent;
-  const rate = total > 0 ? (attended / total) * 100 : null;
-  const req = s.requiredRate / 100;
-
-  let canSkip: number | null = null;
-  if (s.termTotal > 0) {
-    const maxAbsent = Math.floor(s.termTotal * (1 - req) + 1e-9);
-    canSkip = maxAbsent - absent;
-  }
-
-  let needStreak = 0;
-  if (total > 0 && attended / total < req) {
-    needStreak = req >= 1 ? Infinity : Math.ceil((req * total - attended) / (1 - req) - 1e-9);
-  }
+  const weekly = [...weeklyCounts(data.timetable).values()].reduce((a, b) => a + b, 0);
+  const termTotal = s.termWeeks > 0 && weekly > 0 ? weekly * s.termWeeks : s.termTotal;
+  const j = judge({ total, rawAbsent, late }, s, termTotal);
 
   return {
     days: recs.length,
     total,
-    attended,
-    absent,
     rawAbsent,
     late,
-    lateAsAbsent,
-    rate,
-    canSkip,
-    needStreak,
-    streak: running,
     xp,
+    streak: running,
+    ...j,
   };
 }
+
+export type SubjectStat = {
+  subject: string;
+  weekly: number; // 週あたりのコマ数
+  total: number;
+  attended: number;
+  absent: number;
+  late: number;
+  rate: number | null;
+  canSkip: number | null;
+  needStreak: number;
+  level: "danger" | "warn" | "ok" | "none";
+};
+
+export function subjectStats(data: UserData): SubjectStat[] {
+  const s = settingsOf(data);
+  const weekly = weeklyCounts(data.timetable);
+  const counts = new Map<string, Counts>();
+  for (const name of subjectNames(data)) counts.set(name, { total: 0, rawAbsent: 0, late: 0 });
+
+  for (const r of Object.values(data.records)) {
+    for (const p of r.periods ?? []) {
+      const c = counts.get(p.subject)!;
+      c.total++;
+      if (p.status === "absent") c.rawAbsent++;
+      if (p.status === "late") c.late++;
+    }
+  }
+
+  const stats: SubjectStat[] = [...counts].map(([subject, c]) => {
+    const w = weekly.get(subject) ?? 0;
+    const j = judge(c, s, s.termWeeks > 0 ? w * s.termWeeks : 0);
+    let level: SubjectStat["level"] = "none";
+    if (j.rate !== null) {
+      if (j.rate < s.requiredRate || (j.canSkip !== null && j.canSkip < 0)) level = "danger";
+      else if (j.rate < s.requiredRate + 5 || (j.canSkip !== null && j.canSkip <= 2)) level = "warn";
+      else level = "ok";
+    }
+    return { subject, weekly: w, total: c.total, late: c.late, attended: j.attended, absent: j.absent, rate: j.rate, canSkip: j.canSkip, needStreak: j.needStreak, level };
+  });
+
+  const order = { danger: 0, warn: 1, ok: 2, none: 3 };
+  return stats.sort((a, b) => order[a.level] - order[b.level] || (a.rate ?? 101) - (b.rate ?? 101));
+}
+
+export function countPeriods(periods: PeriodRecord[]) {
+  return {
+    total: periods.length,
+    absent: periods.filter((p) => p.status === "absent").length,
+    late: periods.filter((p) => p.status === "late").length,
+  };
+}
+
+/* ---------- レベル・進化 ---------- */
 
 export type LevelInfo = { level: number; current: number; next: number };
 
@@ -101,10 +184,10 @@ export function stageOf(level: number): Stage {
 }
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  egg: "たまご",
-  baby: "ベビー",
-  kid: "キッズ",
-  adult: "おとな",
+  egg: "コア",
+  baby: "ルーキー",
+  kid: "ソルジャー",
+  adult: "レジェンド",
 };
 
 export type Mood = "happy" | "normal" | "sad";
@@ -116,6 +199,8 @@ export function moodOf(rate: number | null, required: number): Mood {
   return "sad";
 }
 
+/* ---------- 日付 ---------- */
+
 export function toDateStr(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -125,8 +210,12 @@ export function toDateStr(d: Date): string {
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
-export function formatDate(dateStr: string): string {
+export function weekdayOf(dateStr: string): number {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const w = WEEK[new Date(y, m - 1, d).getDay()];
-  return `${m}/${d}（${w}）`;
+  return new Date(y, m - 1, d).getDay();
+}
+
+export function formatDate(dateStr: string): string {
+  const [, m, d] = dateStr.split("-").map(Number);
+  return `${m}/${d}（${WEEK[weekdayOf(dateStr)]}）`;
 }
