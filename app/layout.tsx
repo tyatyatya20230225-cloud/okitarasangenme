@@ -32,9 +32,17 @@ const tech = Orbitron({
 export const metadata: Metadata = {
   title: "しゅっせき育成 | 出席管理",
   description: "授業に出るとキャラが育つ、ゲーム感覚の出席管理アプリ",
+  applicationName: "しゅっせき育成",
+  // iPhone の「ホーム画面に追加」用
+  appleWebApp: {
+    capable: true,
+    title: "しゅっせき育成",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#07070b" },
     { media: "(prefers-color-scheme: light)", color: "#f2f3f8" },

@@ -122,8 +122,8 @@ export default function AttendanceApp() {
   }
 
   return (
-    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-28 pt-12 font-body text-fg">
-      <div className="absolute right-4 top-3">
+    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] font-body text-fg">
+      <div className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))]">
         <ThemeButton />
       </div>
       <header className="mb-6 text-center">
@@ -161,13 +161,13 @@ export default function AttendanceApp() {
       </main>
 
       {toast && (
-        <div className="fixed left-1/2 top-5 z-50 -translate-x-1/2 animate-toast whitespace-nowrap rounded-lg border border-neon bg-ink/95 px-5 py-3 text-sm font-bold text-neon shadow-[0_0_24px_rgba(34,228,255,0.45)]">
+        <div className="fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top))] z-50 -translate-x-1/2 animate-toast whitespace-nowrap rounded-lg border border-neon bg-ink/95 px-5 py-3 text-sm font-bold text-neon shadow-[0_0_24px_rgba(34,228,255,0.45)]">
           {toast}
         </div>
       )}
 
       {status === "ready" && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 backdrop-blur">
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           <div className="mx-auto flex max-w-md">
             {TABS.map(({ key, icon, label }) => {
               const on = tab === key;
