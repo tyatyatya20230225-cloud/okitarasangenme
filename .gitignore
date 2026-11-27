@@ -42,3 +42,6 @@ next-env.d.ts
 
 # 出席管理アプリの保存データ
 /data
+
+.vercel
+.env*
