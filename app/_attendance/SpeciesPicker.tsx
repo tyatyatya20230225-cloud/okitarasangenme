@@ -29,7 +29,7 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
               <div className="aspect-square w-full">
                 <Character species={s.id} stage="kid" level={6} mood="happy" animate={on} />
               </div>
-              <span className="block text-sm font-black leading-none" style={{ color: on ? s.accent : "#8a8aa3" }}>
+              <span className="block whitespace-nowrap text-[11px] font-black leading-none" style={{ color: on ? s.accent : "#8a8aa3" }}>
                 {s.label}
               </span>
             </button>
@@ -39,7 +39,7 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
       <div className="mt-2 rounded-xl border border-line bg-ink/60 px-3 py-2.5">
         <p className="text-xs">
           <span className="font-tech font-bold tracking-widest" style={{ color: selected.accent }}>
-            {selected.name.toUpperCase()}
+            {selected.name}
           </span>
           <span className="ml-2 text-mute">{selected.desc}</span>
         </p>

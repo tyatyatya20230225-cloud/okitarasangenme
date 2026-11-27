@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { ID_RE, loadUser, saveUser } from "@/lib/attendance/store";
-import { normalizeSpecies } from "@/lib/attendance/species";
+import { normalizeSpecies, speciesInfo } from "@/lib/attendance/species";
 import { countPeriods } from "@/lib/attendance/calc";
 import { DEFAULT_SETTINGS, withDefaults, type PeriodRecord, type Settings, type Status, type Timetable, type UserData } from "@/lib/attendance/types";
 
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     const data: UserData = {
       id: randomUUID(),
       name: text(body.name, 20, "ななし"),
-      charName: text(body.charName, 12, "ゼロ"),
+      charName: text(body.charName, 12, speciesInfo(normalizeSpecies(body.species)).name),
       species: normalizeSpecies(body.species),
       timetable: readTimetable(body.timetable, settings.periodsPerDay),
       settings,

@@ -2,13 +2,12 @@ import type { Mood, Stage } from "@/lib/attendance/calc";
 import { normalizeSpecies, speciesInfo, type SpeciesId } from "@/lib/attendance/species";
 
 type Grown = Exclude<Stage, "egg">;
+type P = { stage: Grown; mood: Mood; accent: string };
 
 const INK = "#05050a";
+const SKIN = "#f3c9a7";
 const SCALE: Record<Grown, number> = { baby: 0.72, kid: 0.86, adult: 1 };
 const MIRROR = "translate(200 0) scale(-1 1)";
-
-const ARM = "M50 118 L30 142 L40 152 L60 132 Z";
-const FOOT = "M64 164 L60 178 L92 178 L90 164 Z";
 
 function Pair({ children }: { children: React.ReactNode }) {
   return (
@@ -19,39 +18,392 @@ function Pair({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ---------------- 目・口 ---------------- */
+/* ================= 共通パーツ（ちびキャラの体） ================= */
 
-function Eyes({ color, mood }: { color: string; mood: Mood }) {
-  const eye = mood === "sad" ? "M70 107 L91 109 L89 113 L72 112 Z" : "M68 101 L92 106 L89 113 L71 111 Z";
-  const brow = mood === "sad" ? "M68 99 L90 93" : "M64 94 L92 101";
+const FACE = "M60 96 C60 70 78 56 100 56 C122 56 140 70 140 96 C140 118 124 134 100 134 C76 134 60 118 60 96 Z";
+
+function Head() {
   return (
-    <g>
+    <>
       <Pair>
-        <path d={brow} stroke={INK} strokeWidth={5} strokeLinecap="round" />
-        <path d={eye} fill={color} />
-        {mood !== "sad" && <circle cx={84} cy={107} r={1.8} fill="#fff" />}
+        <ellipse cx={61} cy={102} rx={6} ry={9} fill={SKIN} stroke={INK} strokeWidth={3} />
       </Pair>
-      {mood === "sad" && <path d="M146 74 Q140 86 146 90 Q152 86 146 74 Z" fill="#7dd3fc" />}
+      <rect x={92} y={126} width={16} height={12} fill={SKIN} stroke={INK} strokeWidth={3} />
+      <path d={FACE} fill={SKIN} stroke={INK} strokeWidth={3.5} />
+    </>
+  );
+}
+
+function Eyes({ mood, accent, brow }: { mood: Mood; accent: string; brow: string }) {
+  return (
+    <>
+      <Pair>
+        {mood === "happy" ? (
+          <path d="M75 104 Q84 96 93 104" fill="none" stroke={INK} strokeWidth={3.5} strokeLinecap="round" />
+        ) : (
+          <>
+            <path d={mood === "sad" ? "M75 101 Q84 98 93 101" : "M74 99 Q84 93 94 99"} fill="none" stroke={INK} strokeWidth={3.5} strokeLinecap="round" />
+            <ellipse cx={84} cy={105} rx={mood === "sad" ? 4.5 : 5} ry={mood === "sad" ? 5 : 6} fill={INK} />
+            <ellipse cx={84} cy={106} rx={2.5} ry={3.2} fill={accent} />
+            <circle cx={82} cy={102.5} r={1.6} fill="#fff" />
+          </>
+        )}
+        <path d={mood === "sad" ? "M75 91 L92 86" : "M74 90 L93 92"} stroke={brow} strokeWidth={3.5} strokeLinecap="round" />
+      </Pair>
+      {mood === "sad" && <path d="M138 70 Q132 82 138 86 Q144 82 138 70 Z" fill="#7dd3fc" stroke={INK} strokeWidth={1.5} />}
+    </>
+  );
+}
+
+type MouthType = "smile" | "grin" | "o";
+
+function Mouth({ mood, type = "smile" }: { mood: Mood; type?: MouthType }) {
+  if (mood === "sad") return <path d="M94 122 Q100 118 106 122" fill="none" stroke={INK} strokeWidth={3} strokeLinecap="round" />;
+  if (type === "grin" || mood === "happy")
+    return (
+      <>
+        <path d="M89 116 Q100 130 111 116 Z" fill="#8a2a3a" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+        {type === "grin" && <path d="M91 117 L109 117 L107.5 121 L92.5 121 Z" fill="#fff" />}
+      </>
+    );
+  if (type === "o") return <ellipse cx={100} cy={120} rx={3.5} ry={4.5} fill="#5a1d2a" stroke={INK} strokeWidth={2} />;
+  return <path d="M94 119 Q100 123 106 119" fill="none" stroke={INK} strokeWidth={3} strokeLinecap="round" />;
+}
+
+// 胴体・腕・足（top=上着の色）
+function Body({ top, pants, shoes = "#e9e9ee", hands = SKIN }: { top: string; pants: string; shoes?: string; hands?: string }) {
+  return (
+    <>
+      <Pair>
+        <rect x={80} y={162} width={17} height={11} fill={pants} stroke={INK} strokeWidth={3} />
+        <ellipse cx={88} cy={176} rx={12} ry={5} fill={shoes} stroke={INK} strokeWidth={3} />
+        <path d="M72 141 L57 162 L66 168 L79 152 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+        <circle cx={60} cy={167} r={5.5} fill={hands} stroke={INK} strokeWidth={2.5} />
+      </Pair>
+      <path d="M70 140 Q100 130 130 140 L134 166 L66 166 Z" fill={top} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+    </>
+  );
+}
+
+function Cape({ fill, edge }: { fill: string; edge: string }) {
+  return (
+    <>
+      <path d="M68 138 L44 182 L156 182 L132 138 Z" fill={fill} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      <path d="M50 176 L150 176" stroke={edge} strokeWidth={2.5} />
+    </>
+  );
+}
+
+const BOLT = "M10 0 L0 16 L7 16 L2 30 L18 12 L10 12 L15 0 Z";
+
+function Bolt({ x, y, s = 1, fill }: { x: number; y: number; s?: number; fill: string }) {
+  return <path d={BOLT} transform={`translate(${x} ${y}) scale(${s})`} fill={fill} stroke={INK} strokeWidth={2 / s} strokeLinejoin="round" />;
+}
+
+function Dagger({ x, y, flip = false }: { x: number; y: number; flip?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) ${flip ? "scale(-1 1)" : ""}`}>
+      <path d="M0 0 L14 -24 L17 -21 L4 3 Z" fill="#dfe5ec" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+      <path d="M-3 -2 L7 4" stroke={INK} strokeWidth={4} strokeLinecap="round" />
     </g>
   );
 }
 
-function Mouth({ mood, dy = 0 }: { mood: Mood; dy?: number }) {
+/* ================= まさと：金髪ボブ × 黒パーカー ================= */
+
+function Masato({ stage, mood, accent }: P) {
+  const hair = "#e3a24a";
+  const top = "#1b1b21";
   return (
-    <g transform={`translate(0 ${dy})`} fill="none" stroke={INK} strokeWidth={3.5} strokeLinecap="round">
-      {mood === "happy" && (
+    <>
+      {stage === "adult" && <Cape fill="#3a0d1a" edge={accent} />}
+      <path d="M56 112 C48 66 72 44 100 44 C130 44 154 66 146 114 L138 124 L134 98 L66 98 L62 124 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+      <path d="M80 132 Q100 144 120 132 L124 140 Q100 152 76 140 Z" fill={top} stroke={INK} strokeWidth={3} />
+      <Body top={top} pants="#9aa0a8" />
+      <path d="M100 140 L100 166" stroke="#c9c9d2" strokeWidth={1.5} />
+      {stage !== "baby" && <path d="M82 134 Q100 144 118 134 L116 142 Q100 152 84 142 Z" fill={accent} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />}
+      {stage === "adult" && (
+        <Pair>
+          <path d="M64 138 L80 134 L82 146 L62 150 Z" fill="#2c2c36" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+        </Pair>
+      )}
+      <Head />
+      <Eyes mood={mood} accent={accent} brow="#7a5530" />
+      <Mouth mood={mood} />
+      {/* サイドに流した前髪 */}
+      <path d="M56 104 C56 66 80 50 104 50 C128 50 146 66 144 100 C136 86 124 78 110 74 C102 88 84 96 66 96 C62 98 58 100 56 104 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+      <path d="M74 58 C86 48 116 48 128 58 C116 54 86 54 74 58 Z" fill="#7a5530" />
+      <path d="M106 54 C102 68 92 80 78 90 M120 60 C114 70 110 74 104 76" fill="none" stroke="#b97a2e" strokeWidth={2} strokeLinecap="round" />
+      {stage === "adult" && <path d="M126 62 C120 72 114 76 108 78" fill="none" stroke={accent} strokeWidth={2.5} strokeLinecap="round" />}
+      {stage === "kid" && <Dagger x={138} y={166} />}
+      {stage === "adult" && (
         <>
-          <path d="M88 128 Q100 134 112 125" />
-          <path d="M96 131 L99 137 L101.5 131.5 Z" fill="#fff" strokeWidth={1.5} />
+          <Dagger x={138} y={166} />
+          <Dagger x={62} y={166} flip />
         </>
       )}
-      {mood === "normal" && <path d="M92 130 L108 130" />}
-      {mood === "sad" && <path d="M90 133 Q100 127 110 133" />}
-    </g>
+      {/* うれしい時はピース */}
+      {mood === "happy" && (
+        <path
+          d="M132 118 L130 102 L134 101 L136 112 L138 98 L142 99 L140 114 Q142 120 136 122 Q131 123 132 118 Z"
+          fill={SKIN}
+          stroke={INK}
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+      )}
+    </>
   );
 }
 
-/* ---------------- コア（たまご） ---------------- */
+/* ================= 金こう：天然パーマ × グレーパーカー ================= */
+
+const CURLS: [number, number, number][] = [
+  [62, 76, 15],
+  [76, 58, 16],
+  [96, 49, 18],
+  [116, 53, 17],
+  [134, 68, 16],
+  [143, 90, 12],
+  [57, 94, 12],
+  [100, 64, 16],
+];
+const FRONT_CURLS: [number, number, number][] = [
+  [72, 82, 10],
+  [89, 75, 11],
+  [108, 74, 11],
+  [127, 81, 10],
+];
+
+function Curls({ list, fill }: { list: [number, number, number][]; fill: string }) {
+  return (
+    <>
+      {list.map(([x, y, r], i) => (
+        <circle key={`s${i}`} cx={x} cy={y} r={r} fill={fill} stroke={INK} strokeWidth={3.5} />
+      ))}
+      {list.map(([x, y, r], i) => (
+        <circle key={`f${i}`} cx={x} cy={y} r={r - 2.5} fill={fill} />
+      ))}
+    </>
+  );
+}
+
+function Kinkou({ stage, mood, accent }: P) {
+  const hair = "#3f2a1c";
+  const top = "#aab0b8";
+  const robe = "#2b2350";
+  return (
+    <>
+      {stage === "adult" && (
+        <g stroke={accent} fill="none" opacity={0.7}>
+          <circle cx={100} cy={84} r={60} strokeWidth={2} strokeDasharray="4 7" />
+          <circle cx={100} cy={84} r={52} strokeWidth={1} />
+        </g>
+      )}
+      <Curls list={CURLS} fill={hair} />
+      <Body top={top} pants="#9aa0a8" />
+      <path d="M90 134 L100 150 L110 134 Z" fill="#16161b" />
+      <path d="M100 150 L100 166" stroke="#7d838c" strokeWidth={1.5} />
+      <path d="M86 134 Q90 152 100 160 Q110 152 114 134" fill="none" stroke={INK} strokeWidth={1.5} />
+      {stage === "adult" && (
+        <Pair>
+          <path d="M70 140 L62 178 L90 178 L93 140 Z" fill={robe} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M66 176 L88 176 M91 142 L88 176" stroke={accent} strokeWidth={2} />
+        </Pair>
+      )}
+      <Head />
+      <Eyes mood={mood} accent={accent} brow={hair} />
+      <Mouth mood={mood} />
+      <Curls list={FRONT_CURLS} fill={hair} />
+      <g fill="none" stroke="#8a5a34" strokeWidth={2} strokeLinecap="round">
+        <path d="M88 52 q6 -5 11 1" />
+        <path d="M70 66 q5 -5 10 0" />
+        <path d="M120 58 q5 -4 9 1" />
+        <path d="M100 72 q4 -4 8 0" />
+      </g>
+      {/* 魔導書 */}
+      {stage !== "baby" && (
+        <g>
+          <path d="M36 144 L58 136 L62 158 L40 166 Z" fill={robe} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M42 150 L56 145 M44 156 L58 151" stroke={accent} strokeWidth={2} />
+          {stage === "adult" && <circle cx={49} cy={151} r={14} fill={accent} fillOpacity={0.25} className="animate-glow" />}
+        </g>
+      )}
+      {stage === "adult" && (
+        <>
+          <circle cx={34} cy={74} r={6} fill={accent} className="animate-glow" />
+          <circle cx={166} cy={74} r={6} fill={accent} className="animate-glow" />
+        </>
+      )}
+      {/* 落ち込むと頭をかかえる */}
+      {mood === "sad" && (
+        <>
+          <path d="M124 142 L135 139 L128 98 L117 98 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <ellipse cx={116} cy={90} rx={11} ry={7} fill={SKIN} stroke={INK} strokeWidth={2.5} transform="rotate(-25 116 90)" />
+        </>
+      )}
+    </>
+  );
+}
+
+/* ================= みきひろ：黒髪ストレート × 緑パーカー ================= */
+
+function Mikihiro({ stage, mood, accent }: P) {
+  const hair = "#141418";
+  const top = "#1f3b2d";
+  return (
+    <>
+      {stage === "adult" && <Cape fill="#0f3d2a" edge={accent} />}
+      <path d="M56 108 C52 64 74 46 100 46 C126 46 148 64 144 108 L136 104 L64 104 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+      <path d="M78 132 Q100 146 122 132 L126 140 Q100 154 74 140 Z" fill={top} stroke={INK} strokeWidth={3} />
+      <Body top={top} pants="#2a2a33" />
+      {stage === "adult" ? (
+        <>
+          <path d="M72 140 Q100 132 128 140 L126 160 Q100 166 74 160 Z" fill="#8d99a6" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M100 138 L100 162 M80 150 L120 150" stroke={accent} strokeWidth={2} />
+          <Pair>
+            <path d="M62 140 L80 134 L82 148 L60 152 Z" fill="#8d99a6" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+          </Pair>
+        </>
+      ) : (
+        <g stroke="#e8e8e8" strokeWidth={2} strokeLinecap="round">
+          <line x1={94} y1={138} x2={92} y2={156} />
+          <line x1={106} y1={138} x2={108} y2={156} />
+        </g>
+      )}
+      <Head />
+      <Eyes mood={mood} accent={accent} brow={hair} />
+      <Mouth mood={mood} />
+      {/* まっすぐな前髪 */}
+      <path
+        d="M58 98 C56 62 80 50 100 50 C120 50 144 62 142 98 L134 90 L126 96 L118 88 L108 96 L98 88 L88 96 L78 88 L68 96 Z"
+        fill={hair}
+        stroke={INK}
+        strokeWidth={3.5}
+        strokeLinejoin="round"
+      />
+      <path d="M80 60 C90 56 102 56 112 60" fill="none" stroke="#3a3a46" strokeWidth={2.5} strokeLinecap="round" />
+      {/* 盾 */}
+      {stage !== "baby" && (
+        <g transform={stage === "adult" ? "translate(48 152) scale(1.25) translate(-48 -152)" : undefined}>
+          <path d="M36 140 L58 134 L62 160 L50 172 L36 160 Z" fill="#33423b" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M48 140 L50 166 M38 152 L60 147" stroke={accent} strokeWidth={2.5} />
+        </g>
+      )}
+      {/* 剣 */}
+      {stage === "adult" && (
+        <g>
+          <path d="M142 162 L142 106 L147 98 L152 106 L152 162 Z" fill="#dfe5ec" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+          <rect x={134} y={158} width={26} height={6} rx={2} fill={accent} stroke={INK} strokeWidth={2} />
+          <rect x={144} y={164} width={6} height={10} fill="#3a2a1e" stroke={INK} strokeWidth={2} />
+        </g>
+      )}
+    </>
+  );
+}
+
+/* ================= たもん：重め前髪 × スタジャン ================= */
+
+function Tamon({ stage, mood, accent }: P) {
+  const hair = "#111115";
+  const top = "#18181d";
+  const stripe = "#e6dcc0";
+  return (
+    <>
+      {stage === "adult" && (
+        <>
+          <Bolt x={24} y={60} s={1.6} fill={accent} />
+          <Bolt x={150} y={40} s={1.3} fill={accent} />
+          <circle cx={100} cy={110} r={74} fill={accent} fillOpacity={0.12} className="animate-glow" />
+        </>
+      )}
+      <path d="M54 112 C46 64 72 42 100 42 C130 42 156 64 146 114 L140 126 L136 100 L64 100 L60 126 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+      <path d="M78 132 Q100 148 122 132 L124 140 Q100 156 76 140 Z" fill="#0d0d10" stroke={INK} strokeWidth={3} />
+      <Body top={top} pants="#2a2a33" />
+      <path d="M80 138 Q100 148 120 138" fill="none" stroke={stripe} strokeWidth={3} />
+      <path d="M82 143 Q100 152 118 143" fill="none" stroke={stripe} strokeWidth={1.5} />
+      <Pair>
+        <path d="M60 158 L68 163 M58 161 L66 166" stroke={stripe} strokeWidth={2} />
+      </Pair>
+      {stage !== "baby" && <Bolt x={100} y={142} s={0.75} fill={accent} />}
+      <Head />
+      <Eyes mood={mood} accent={accent} brow={hair} />
+      <Mouth mood={mood} type="o" />
+      {/* 目にかかる重めの前髪 */}
+      <path
+        d="M56 100 C54 60 80 46 100 46 C122 46 146 60 144 100 L136 92 L130 102 L122 92 L114 104 L106 92 L98 104 L90 92 L82 102 L74 92 L66 100 Z"
+        fill={hair}
+        stroke={INK}
+        strokeWidth={3.5}
+        strokeLinejoin="round"
+      />
+      <path d="M78 58 C90 52 108 52 120 58" fill="none" stroke="#34343e" strokeWidth={2.5} strokeLinecap="round" />
+      {stage === "adult" && <path d="M120 52 L112 70 L120 68 L112 90" fill="none" stroke={accent} strokeWidth={3} strokeLinejoin="round" />}
+      {stage === "kid" && <Bolt x={140} y={146} s={0.7} fill={accent} />}
+    </>
+  );
+}
+
+/* ================= ゆうが：くしゃっと茶髪 × 白T ================= */
+
+function Yuga({ stage, mood, accent }: P) {
+  const hair = "#a8723f";
+  const top = "#eeeae2";
+  const glove = stage === "baby" ? SKIN : accent;
+  return (
+    <>
+      {stage === "adult" && (
+        <path
+          d="M40 180 C30 140 48 120 44 96 C58 110 60 90 70 76 C74 96 86 90 100 70 C114 90 126 96 130 76 C140 90 142 110 156 96 C152 120 170 140 160 180 Z"
+          fill={accent}
+          fillOpacity={0.3}
+          className="animate-glow"
+        />
+      )}
+      <path d="M56 104 C52 62 76 44 100 44 C126 44 150 62 144 104 L136 100 L64 100 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+      <Body top={top} pants="#3b3f4a" hands={glove} />
+      <path d="M88 137 Q100 145 112 137" fill="none" stroke="#b9b3a6" strokeWidth={2} />
+      <rect x={108} y={146} width={11} height={11} fill="none" stroke="#b9b3a6" strokeWidth={1.8} />
+      {stage === "adult" && (
+        <Pair>
+          <path d="M70 140 L66 166 L86 166 L90 137 Z" fill="#262a34" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+          <path d="M88 139 L85 166" stroke={accent} strokeWidth={2} />
+        </Pair>
+      )}
+      {stage !== "baby" && (
+        <Pair>
+          <circle cx={60} cy={167} r={8} fill={accent} stroke={INK} strokeWidth={2.5} />
+        </Pair>
+      )}
+      <Head />
+      <Eyes mood={mood} accent={accent} brow="#6f4422" />
+      <Mouth mood={mood} type="grin" />
+      {/* くしゃっとした前髪 */}
+      <path
+        d="M56 98 C54 60 80 46 100 46 C122 46 146 58 144 98 L136 84 L130 96 L122 80 L114 94 L104 78 L96 94 L86 80 L80 94 L70 84 L64 96 Z"
+        fill={hair}
+        stroke={INK}
+        strokeWidth={3.5}
+        strokeLinejoin="round"
+      />
+      <g fill={hair} stroke={INK} strokeWidth={3} strokeLinejoin="round">
+        <path d="M76 54 L68 36 L92 48 Z" />
+        <path d="M98 48 L104 28 L114 48 Z" />
+        <path d="M118 52 L134 40 L130 58 Z" />
+      </g>
+      <path d="M84 62 C92 56 104 56 112 60" fill="none" stroke="#d29a5e" strokeWidth={2.5} strokeLinecap="round" />
+      {stage !== "baby" && (
+        <>
+          <path d="M58 84 Q100 72 142 84 L142 92 Q100 80 58 92 Z" fill={accent} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+          <path d="M58 86 L36 78 L40 92 Z" fill={accent} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+          {stage === "adult" && <path d="M56 88 L30 92 L38 100 Z" fill={accent} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />}
+        </>
+      )}
+    </>
+  );
+}
+
+/* ================= コア（たまご） ================= */
 
 function Core({ accent, level }: { accent: string; level: number }) {
   return (
@@ -77,280 +429,15 @@ function Core({ accent, level }: { accent: string; level: number }) {
   );
 }
 
-/* ---------------- 竜 ---------------- */
+/* ================= 本体 ================= */
 
-const RYU = {
-  baby: { body: "#86263a", dark: "#3a0a14" },
-  kid: { body: "#6c1c2e", dark: "#2c0710" },
-  adult: { body: "#55142a", dark: "#1f040b" },
+const RENDER: Record<SpeciesId, (p: P) => React.ReactElement> = {
+  masato: Masato,
+  kinkou: Kinkou,
+  mikihiro: Mikihiro,
+  tamon: Tamon,
+  yuga: Yuga,
 };
-const RYU_WING = "M58 110 L12 52 L22 90 L2 94 L26 112 L8 126 L50 126 Z";
-
-function Ryu({ stage, mood, accent }: { stage: Grown; mood: Mood; accent: string }) {
-  const c = RYU[stage];
-  const horn = stage === "adult" ? "M70 70 L44 16 L88 58 Z" : stage === "kid" ? "M72 68 L56 32 L86 60 Z" : "M74 64 L66 44 L84 58 Z";
-  const wingT = stage === "kid" ? "translate(58 110) scale(0.7) translate(-58 -110)" : "";
-  return (
-    <>
-      {stage !== "baby" && (
-        <Pair>
-          <g transform={wingT}>
-            <path d={RYU_WING} fill={c.dark} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-            <path d="M54 112 L16 60 M50 118 L10 100 M50 122 L14 124" stroke={accent} strokeOpacity={0.6} strokeWidth={2} />
-          </g>
-        </Pair>
-      )}
-      <path d="M140 162 C176 170 192 150 188 126" fill="none" stroke={INK} strokeWidth={20} strokeLinecap="round" />
-      <path d="M140 162 C176 170 192 150 188 126" fill="none" stroke={c.body} strokeWidth={12} strokeLinecap="round" />
-      <path d="M180 130 L196 106 L199 134 Z" fill={accent} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <Pair>
-        <path d={horn} fill="#ddd6c8" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-        {stage !== "baby" && <path d={ARM} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />}
-        <path d={FOOT} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-      </Pair>
-      <path d="M50 150 L44 104 L60 68 L100 54 L140 68 L156 104 L150 150 L130 172 L70 172 Z" fill={c.body} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
-      <path d="M78 138 L122 138 L114 162 L86 162 Z" fill="#c29a3a" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <path d="M81 146 L119 146 M84 154 L116 154" stroke={INK} strokeOpacity={0.45} strokeWidth={2} />
-      {stage === "adult" && <path d="M100 60 L93 78 L100 74 L107 78 Z" fill={accent} />}
-      <Eyes color="#ffd23f" mood={mood} />
-      <Mouth mood={mood} />
-    </>
-  );
-}
-
-/* ---------------- 狼 ---------------- */
-
-const OKAMI = {
-  baby: { body: "#606a80", light: "#ccd5e6" },
-  kid: { body: "#4a5369", light: "#b6c1d6" },
-  adult: { body: "#353d51", light: "#a2aec6" },
-};
-
-function Okami({ stage, mood, accent }: { stage: Grown; mood: Mood; accent: string }) {
-  const c = OKAMI[stage];
-  const scarf = "#0e7490";
-  return (
-    <>
-      <path
-        d="M138 156 L170 150 L160 142 L186 132 L172 124 L192 104 L166 110 L170 94 L150 118 L136 138 Z"
-        fill={c.body}
-        stroke={INK}
-        strokeWidth={3.5}
-        strokeLinejoin="round"
-      />
-      {stage !== "baby" && (
-        <path d="M132 154 L178 148 L168 160 L182 172 L128 166 Z" fill={scarf} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      )}
-      <Pair>
-        <path d="M54 96 L52 28 L92 64 Z" fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-        <path d="M60 84 L60 46 L82 66 Z" fill="#1b2030" />
-        {stage !== "baby" && <path d={ARM} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />}
-        <path d={FOOT} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-      </Pair>
-      <path
-        d="M48 150 L40 116 L50 118 L44 96 L62 66 L100 56 L138 66 L156 96 L150 118 L160 116 L152 150 L130 172 L70 172 Z"
-        fill={c.body}
-        stroke={INK}
-        strokeWidth={4}
-        strokeLinejoin="round"
-      />
-      <path d="M74 118 L100 152 L126 118 L112 126 L100 122 L88 126 Z" fill={c.light} />
-      <path d="M80 152 L88 164 L94 154 L100 168 L106 154 L112 164 L120 152 Z" fill={c.light} />
-      <path d="M94 121 L106 121 L100 128 Z" fill={INK} />
-      {stage !== "baby" && <path d="M54 140 Q100 160 146 140 L148 152 Q100 172 52 152 Z" fill={scarf} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
-      {stage === "adult" && (
-        <>
-          <path d="M100 62 L94 72 L100 82 L106 72 Z" fill={accent} />
-          <path d="M122 90 L132 118" stroke={c.light} strokeWidth={3} strokeLinecap="round" />
-        </>
-      )}
-      <Eyes color={accent} mood={mood} />
-      <Mouth mood={mood} dy={6} />
-    </>
-  );
-}
-
-/* ---------------- メカ ---------------- */
-
-const MECHA = {
-  baby: { body: "#9098a8", dark: "#4b5263" },
-  kid: { body: "#737b8c", dark: "#3a404e" },
-  adult: { body: "#596070", dark: "#2b303b" },
-};
-
-function Mecha({ stage, mood, accent }: { stage: Grown; mood: Mood; accent: string }) {
-  const c = MECHA[stage];
-  return (
-    <>
-      {stage === "baby" && (
-        <>
-          <line x1={100} y1={58} x2={100} y2={36} stroke={INK} strokeWidth={4} />
-          <circle cx={100} cy={34} r={6} fill={accent} stroke={INK} strokeWidth={3} />
-        </>
-      )}
-      {stage === "kid" && (
-        <Pair>
-          <line x1={78} y1={60} x2={64} y2={32} stroke={INK} strokeWidth={4} />
-          <circle cx={63} cy={30} r={5.5} fill={accent} stroke={INK} strokeWidth={3} />
-        </Pair>
-      )}
-      {stage === "adult" && (
-        <>
-          <path d="M100 64 L54 26 L64 24 L100 50 L136 24 L146 26 Z" fill="#ffc83d" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-          <circle cx={100} cy={60} r={6} fill={accent} stroke={INK} strokeWidth={3} />
-        </>
-      )}
-      <Pair>
-        <rect x={38} y={116} width={16} height={36} rx={5} fill={c.dark} stroke={INK} strokeWidth={3.5} />
-        {stage === "adult" && <path d="M32 106 L60 102 L62 124 L34 128 Z" fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />}
-        <rect x={70} y={158} width={22} height={20} rx={4} fill={c.dark} stroke={INK} strokeWidth={3.5} />
-      </Pair>
-      <rect x={46} y={58} width={108} height={104} rx={24} fill={c.body} stroke={INK} strokeWidth={4} />
-      <Pair>
-        <circle cx={46} cy={104} r={8} fill={c.dark} stroke={INK} strokeWidth={3} />
-      </Pair>
-      <rect x={58} y={88} width={84} height={32} rx={16} fill={INK} />
-      {mood === "happy" && (
-        <Pair>
-          <path d="M70 110 L79 100 L88 110" fill="none" stroke={accent} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />
-        </Pair>
-      )}
-      {mood === "normal" && (
-        <Pair>
-          <rect x={70} y={98} width={18} height={11} rx={3} fill={accent} />
-        </Pair>
-      )}
-      {mood === "sad" && (
-        <>
-          <Pair>
-            <rect x={70} y={104} width={18} height={5} rx={2} fill={accent} />
-          </Pair>
-          <path d="M146 74 Q140 86 146 90 Q152 86 146 74 Z" fill="#7dd3fc" />
-        </>
-      )}
-      <g stroke={INK} strokeWidth={2.5} strokeLinecap="round" opacity={0.5}>
-        <line x1={64} y1={132} x2={80} y2={132} />
-        <line x1={120} y1={132} x2={136} y2={132} />
-      </g>
-      {stage !== "baby" && (
-        <Pair>
-          <path d="M56 140 L76 140" stroke={accent} strokeWidth={3} strokeLinecap="round" />
-        </Pair>
-      )}
-      <circle cx={100} cy={142} r={10} fill={INK} />
-      <circle cx={100} cy={142} r={6.5} fill={accent} className="animate-glow" />
-    </>
-  );
-}
-
-/* ---------------- 鳳（フェニックス） ---------------- */
-
-const PHOENIX = {
-  baby: { body: "#ff7a1a", wing: "#ffb020" },
-  kid: { body: "#e8461e", wing: "#ff8a00" },
-  adult: { body: "#b3121f", wing: "#ff5a00" },
-};
-const FLAME = "M100 64 C88 52 90 36 100 18 C103 34 112 40 110 52 C116 48 116 40 114 34 C123 46 121 60 100 64 Z";
-const P_WING = "M56 104 L8 86 L22 106 L2 116 L26 124 L10 138 L52 136 Z";
-
-function Flame({ transform }: { transform?: string }) {
-  return (
-    <g transform={transform}>
-      <path d={FLAME} fill="#ff5a00" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      <path d={FLAME} fill="#ffd23f" transform="translate(100 64) scale(0.5) translate(-100 -64)" />
-    </g>
-  );
-}
-
-function Phoenix({ stage, mood }: { stage: Grown; mood: Mood }) {
-  const c = PHOENIX[stage];
-  const wingT = stage === "kid" ? "translate(56 110) scale(0.78) translate(-56 -110)" : "";
-  return (
-    <>
-      {stage !== "baby" && (
-        <g stroke={INK} strokeWidth={3} strokeLinejoin="round">
-          <path d="M138 150 C170 150 188 128 194 100 C180 116 172 114 168 104 C166 122 152 132 138 136 Z" fill="#ff5a00" />
-          <path d="M142 146 C164 146 176 132 182 116 C172 124 166 122 162 116 C160 128 152 134 142 138 Z" fill="#ffd23f" stroke="none" />
-        </g>
-      )}
-      {stage === "baby" && <Flame transform="translate(100 64) scale(0.6) translate(-100 -64)" />}
-      {stage === "kid" && <Flame />}
-      {stage === "adult" && (
-        <>
-          <Flame transform="rotate(-24 100 64)" />
-          <Flame transform="rotate(24 100 64)" />
-          <Flame />
-        </>
-      )}
-      <Pair>
-        {stage === "baby" ? (
-          <ellipse cx={44} cy={124} rx={13} ry={22} fill={c.wing} stroke={INK} strokeWidth={3.5} transform="rotate(20 44 124)" />
-        ) : (
-          <g transform={wingT}>
-            <path d={P_WING} fill={c.wing} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-            <path d="M50 110 L16 94 M48 120 L12 118 M48 128 L20 134" stroke="#ffd23f" strokeWidth={2} />
-          </g>
-        )}
-        <path d="M80 166 L72 180 L86 176 L90 166 Z" fill="#ffd23f" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      </Pair>
-      <path d="M100 54 C134 54 158 82 158 118 C158 150 136 172 100 172 C64 172 42 150 42 118 C42 82 66 54 100 54 Z" fill={c.body} stroke={INK} strokeWidth={4} />
-      <path d="M78 136 L89 146 L100 136 L111 146 L122 136 L116 162 L84 162 Z" fill={c.wing} />
-      {stage === "adult" && (
-        <Pair>
-          <path d="M60 100 L42 94 L56 108 Z" fill="#ffd23f" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
-        </Pair>
-      )}
-      <Eyes color="#ffe066" mood={mood} />
-      <path d="M91 117 L109 117 L100 132 Z" fill="#ffd23f" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-    </>
-  );
-}
-
-/* ---------------- 影（シノビ） ---------------- */
-
-const SHINOBI = {
-  baby: { body: "#34343f" },
-  kid: { body: "#292933" },
-  adult: { body: "#1f1f28" },
-};
-
-function Shinobi({ stage, mood, accent }: { stage: Grown; mood: Mood; accent: string }) {
-  const c = SHINOBI[stage];
-  const scarf = "#7c3aed";
-  return (
-    <>
-      {stage === "adult" && (
-        <g transform="rotate(32 140 70)">
-          <rect x={134} y={14} width={10} height={64} rx={3} fill="#2e2e3a" stroke={INK} strokeWidth={3} />
-          <rect x={128} y={74} width={22} height={6} rx={2} fill="#c29a3a" stroke={INK} strokeWidth={2.5} />
-        </g>
-      )}
-      {stage !== "baby" && (
-        <>
-          <path d="M122 146 L180 128 L172 142 L192 150 L126 160 Z" fill={scarf} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-          {stage === "adult" && <path d="M120 152 L172 168 L158 174 L118 162 Z" fill={scarf} stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
-        </>
-      )}
-      <path d="M84 58 L100 38 L116 58 Z" fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-      <Pair>
-        {stage !== "baby" && <path d={ARM} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />}
-        <path d={FOOT} fill={c.body} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-      </Pair>
-      <path d="M48 150 L46 104 C46 70 70 52 100 52 C130 52 154 70 154 104 L152 150 L130 172 L70 172 Z" fill={c.body} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
-      <path d="M62 92 Q100 84 138 92 L136 120 Q100 126 64 120 Z" fill="#d6c3ad" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-      {stage !== "baby" && (
-        <>
-          <path d="M48 84 Q100 72 152 84 L152 92 Q100 80 48 92 Z" fill={scarf} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
-          <path d="M54 136 Q100 152 146 136 L148 148 Q100 164 52 148 Z" fill={scarf} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-        </>
-      )}
-      {stage === "adult" && <path d="M50 88 L24 78 L30 94 Z" fill={scarf} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />}
-      <Eyes color={accent} mood={mood} />
-    </>
-  );
-}
-
-/* ---------------- 本体 ---------------- */
 
 export default function Character({
   species,
@@ -367,8 +454,8 @@ export default function Character({
 }) {
   const id = normalizeSpecies(species);
   const { accent } = speciesInfo(id);
-  const anim = !animate ? "" : mood === "sad" ? "animate-slump" : id === "phoenix" && stage !== "egg" ? "animate-hover" : "animate-idle";
-  const p = { stage: stage as Grown, mood, accent };
+  const anim = !animate ? "" : mood === "sad" ? "animate-slump" : "animate-idle";
+  const Render = RENDER[id];
 
   return (
     <svg viewBox="0 0 200 200" className="h-full w-full overflow-visible" role="img" aria-label="育成キャラクター">
@@ -381,11 +468,7 @@ export default function Character({
           <Core accent={accent} level={level} />
         ) : (
           <g transform={`translate(100 176) scale(${SCALE[stage]}) translate(-100 -176)`}>
-            {id === "ryu" && <Ryu {...p} />}
-            {id === "okami" && <Okami {...p} />}
-            {id === "mecha" && <Mecha {...p} />}
-            {id === "phoenix" && <Phoenix {...p} />}
-            {id === "shinobi" && <Shinobi {...p} />}
+            <Render stage={stage} mood={mood} accent={accent} />
           </g>
         )}
       </g>

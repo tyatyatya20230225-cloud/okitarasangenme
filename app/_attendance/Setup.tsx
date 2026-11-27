@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_SPECIES, type SpeciesId } from "@/lib/attendance/species";
+import { DEFAULT_SPECIES, speciesInfo, type SpeciesId } from "@/lib/attendance/species";
 import { DEFAULT_SETTINGS, emptyTimetable, type Settings, type UserData } from "@/lib/attendance/types";
 import Character from "./Character";
 import SpeciesPicker from "./SpeciesPicker";
@@ -23,8 +23,13 @@ export default function Setup({
   const [mode, setMode] = useState<"new" | "code">("new");
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
-  const [charName, setCharName] = useState("ゼロ");
-  const [species, setSpecies] = useState<SpeciesId>(DEFAULT_SPECIES);
+  const [charName, setCharName] = useState<string>(speciesInfo(DEFAULT_SPECIES).name);
+  const [species, setSpeciesRaw] = useState<SpeciesId>(DEFAULT_SPECIES);
+  // キャラ名を変えていなければ、選んだキャラの名前に合わせる
+  const setSpecies = (s: SpeciesId) => {
+    if (charName === speciesInfo(species).name) setCharName(speciesInfo(s).name);
+    setSpeciesRaw(s);
+  };
   const [tt, setTt] = useState<TimetableValue>({ timetable: emptyTimetable(DEFAULT_SETTINGS.periodsPerDay), periods: DEFAULT_SETTINGS.periodsPerDay });
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [code, setCode] = useState("");
