@@ -13,12 +13,12 @@ import {
   subjectStats,
   summarize,
   toDateStr,
+  weekdayOf,
   type Summary,
 } from "@/lib/attendance/calc";
 import { speciesInfo, normalizeSpecies } from "@/lib/attendance/species";
-import type { DayRecord, UserData } from "@/lib/attendance/types";
+import type { DayRecord, Status, UserData } from "@/lib/attendance/types";
 import Character from "./Character";
-import PeriodEditor from "./PeriodEditor";
 import RateGauge from "./RateGauge";
 import { Card, RateBar, RecordEditor, STATUS_META, Title, btnGhost, btnPrimary, rateColor, type Send } from "./parts";
 
@@ -67,6 +67,8 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
         </div>
       )}
 
+      <TodayCheck data={data} date={today} record={todayRec} saving={saving} send={send} go={go} />
+
       {/* キャラクター */}
       <Card>
         <div className="flex items-center justify-between">
@@ -98,8 +100,6 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
           {speech(s, !!todayRec, mood)}
         </p>
       </Card>
-
-      <TodayCheck key={today + (todayRec ? JSON.stringify(todayRec) : "")} data={data} date={today} record={todayRec} saving={saving} send={send} />
 
       {/* 全体の出席率 */}
       <Card>
@@ -222,78 +222,115 @@ function RecentStrip({ data }: { data: UserData }) {
   );
 }
 
-function TodayCheck({ data, date, record, saving, send }: { data: UserData; date: string; record?: DayRecord; saving: boolean; send: Send }) {
-  const [editing, setEditing] = useState(false);
-  const [extra, setExtra] = useState(false);
-  const slots = record?.periods ? record.periods.map(({ period, subject }) => ({ period, subject })) : slotsOf(data.timetable, new Date().getDay());
-  // 記録済みで休講にしたコマも選び直せるよう、時間割のコマを合わせて表示
-  const allSlots = [...slotsOf(data.timetable, new Date().getDay()), ...slots].filter((s, i, a) => a.findIndex((x) => x.period === s.period) === i).sort((a, b) => a.period - b.period);
+const QUICK: Status[] = ["present", "late", "absent"];
 
-  const save = async (body: Record<string, unknown>) => {
-    const ok = await send({ type: "record", date, ...body }, "記録完了。経験値を獲得！");
-    if (ok) {
-      setEditing(false);
-      setExtra(false);
-    }
+// 今日の時間割をコマごとに並べ、押した瞬間に保存する
+function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; date: string; record?: DayRecord; saving: boolean; send: Send; go: (t: Tab) => void }) {
+  const [extra, setExtra] = useState(false);
+  const recorded = record?.periods ?? [];
+  const slots = [...slotsOf(data.timetable, weekdayOf(date)), ...recorded.map(({ period, subject }) => ({ period, subject }))]
+    .filter((s, i, a) => a.findIndex((x) => x.period === s.period) === i)
+    .sort((a, b) => a.period - b.period);
+  const legacy = record && !record.periods;
+  const statusOf = (period: number) => recorded.find((p) => p.period === period)?.status;
+  const allPresent = slots.length > 0 && slots.every((s) => statusOf(s.period) === "present");
+
+  const tap = (slot: { period: number; subject: string }, status: Status) => {
+    const same = statusOf(slot.period) === status;
+    const others = recorded.filter((p) => p.period !== slot.period);
+    const periods = (same ? others : [...others, { ...slot, status }]).sort((a, b) => a.period - b.period);
+    send({ type: "record", date, periods }, `${slot.period}限 ${slot.subject}：${same ? "取り消し" : STATUS_META[status].label}`);
   };
 
   return (
     <Card>
-      <Title en="DAILY MISSION" right={<span className="font-tech text-xs text-mute">{formatDate(date)}</span>}>
-        今日の出席チェック
-      </Title>
-
-      {record && !editing ? (
-        <div className="space-y-3">
-          {record.periods ? (
-            <ul className="space-y-1.5">
-              {record.periods.map((p) => (
-                <li key={p.period} className="flex items-center gap-3 rounded-lg border border-line bg-ink/50 px-3 py-2 text-sm">
-                  <span className="font-tech text-xs text-neon">{p.period}限</span>
-                  <span className="flex-1 truncate font-bold">{p.subject}</span>
-                  <span className={`font-black ${STATUS_META[p.status].color}`}>{STATUS_META[p.status].label}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-lg border border-volt/40 bg-ink/60 px-3 py-2 text-sm font-bold text-volt">
-              記録済み：{record.total}コマ中 出席{record.total - record.absent}
-              {record.late > 0 && `（遅刻${record.late}）`}
-              {record.absent > 0 && ` ／ 欠席${record.absent}`}
-            </p>
-          )}
-          <button type="button" onClick={() => setEditing(true)} className={`${btnGhost} w-full`}>
-            記録を修正する
-          </button>
-        </div>
-      ) : allSlots.length > 0 && !(record && !record.periods) ? (
-        <>
-          <PeriodEditor slots={allSlots} initial={record?.periods} saving={saving} onSave={(periods) => save({ periods })} />
-          {record && (
-            <button type="button" onClick={() => setEditing(false)} className="mt-3 text-xs font-bold text-mute">
-              ‹ もどる
-            </button>
-          )}
-        </>
-      ) : extra || record ? (
-        <>
-          <RecordEditor initial={record ?? { total: settingsOf(data).komaPerDay, absent: 0, late: 0 }} saving={saving} onSave={(v) => save(v)} />
-          <div className="mt-3 flex justify-between text-xs font-bold">
-            <button type="button" onClick={() => (record ? setEditing(false) : setExtra(false))} className="text-mute">
-              ‹ もどる
-            </button>
-            {record && (
-              <button type="button" disabled={saving} onClick={() => send({ type: "deleteRecord", date }, "記録を削除しました")} className="text-hot">
-                記録を削除
-              </button>
+      <Title
+        en="TODAY"
+        right={
+          <div className="text-right">
+            <p className="font-tech text-xs text-mute">{formatDate(date)}</p>
+            {slots.length > 0 && !legacy && (
+              <p className={`font-tech text-[11px] font-bold ${recorded.length === slots.length ? "text-volt" : "text-neon"}`}>
+                {recorded.length}/{slots.length} DONE
+              </p>
             )}
           </div>
+        }
+      >
+        今日の時間割
+      </Title>
+
+      {legacy ? (
+        <div className="space-y-3">
+          <p className="rounded-lg border border-volt/40 bg-ink/60 px-3 py-2 text-sm font-bold text-volt">
+            記録済み：{record.total}コマ中 出席{record.total - record.absent}
+            {record.late > 0 && `（遅刻${record.late}）`}
+            {record.absent > 0 && ` ／ 欠席${record.absent}`}
+          </p>
+          <button type="button" onClick={() => go("log")} className={`${btnGhost} w-full`}>
+            「記録」タブで修正する
+          </button>
+        </div>
+      ) : slots.length > 0 ? (
+        <>
+          <ul className="space-y-2.5">
+            {slots.map((s) => {
+              const cur = statusOf(s.period);
+              return (
+                <li key={s.period} className={`rounded-xl border p-3 transition ${cur ? "border-line bg-ink/40" : "border-neon/30 bg-ink/70"}`}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="font-tech text-sm font-black text-neon">{s.period}</span>
+                    <span className="text-[10px] text-mute">限</span>
+                    <span className="flex-1 truncate font-bold">{s.subject}</span>
+                    <span className={`text-xs font-black ${cur ? STATUS_META[cur].color : "text-mute"}`}>{cur ? `✔ ${STATUS_META[cur].label}` : "未記録"}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {QUICK.map((st) => {
+                      const on = cur === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={saving}
+                          aria-pressed={on}
+                          onClick={() => tap(s, st)}
+                          className={`h-11 rounded-lg border text-sm font-black transition active:scale-95 disabled:opacity-60 ${
+                            on ? STATUS_META[st].on : `border-line bg-panel2 ${STATUS_META[st].color}`
+                          }`}
+                        >
+                          {STATUS_META[st].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {!allPresent && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => send({ type: "record", date, periods: slots.map((s) => ({ ...s, status: "present" })) }, "全コマ出席！ナイス")}
+              className={`${btnPrimary} mt-3`}
+            >
+              全部出席で記録
+            </button>
+          )}
+          <p className="mt-3 text-center text-[11px] text-mute">押すとすぐ保存されます ／ もう一度押すと取り消し ／ 休講のコマは押さなくてOK</p>
+        </>
+      ) : extra ? (
+        <>
+          <RecordEditor initial={{ total: settingsOf(data).komaPerDay, absent: 0, late: 0 }} saving={saving} onSave={(v) => send({ type: "record", date, ...v }, "記録しました")} />
+          <button type="button" onClick={() => setExtra(false)} className="mt-3 text-xs font-bold text-mute">
+            ‹ もどる
+          </button>
         </>
       ) : (
         <div className="space-y-3 text-center">
-          <p className="text-sm text-mute">時間割では、今日は授業がありません。</p>
-          <button type="button" onClick={() => setExtra(true)} className={`${btnGhost} w-full`}>
-            臨時の授業を記録する
+          <p className="text-sm text-mute">{hasTimetable(data) ? "時間割では、今日は授業がありません。" : "時間割を登録すると、ここに今日の授業が表示されます。"}</p>
+          <button type="button" onClick={() => (hasTimetable(data) ? setExtra(true) : go("timetable"))} className={`${btnGhost} w-full`}>
+            {hasTimetable(data) ? "臨時の授業を記録する" : "時間割を登録する"}
           </button>
         </div>
       )}
