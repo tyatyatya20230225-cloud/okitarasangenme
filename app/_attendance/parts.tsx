@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Status } from "@/lib/attendance/types";
 
 export type Send = (body: Record<string, unknown>, message?: string) => Promise<boolean>;
@@ -54,9 +54,16 @@ export function Stepper({
 }) {
   // 入力中の文字（null = 入力していない）
   const [draft, setDraft] = useState<string | null>(null);
+  // Esc で取り消したときは、直後の blur で確定しない
+  const cancelled = useRef(false);
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
 
   const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setDraft(null);
+      return;
+    }
     if (draft === null) return;
     const n = parseInt(draft, 10);
     if (Number.isFinite(n)) onChange(clamp(n));
@@ -98,6 +105,7 @@ export function Stepper({
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
               else if (e.key === "Escape") {
+                cancelled.current = true;
                 setDraft(null);
                 e.currentTarget.blur();
               } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
