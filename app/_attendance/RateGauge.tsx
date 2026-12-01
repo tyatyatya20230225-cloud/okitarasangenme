@@ -48,8 +48,8 @@ export default function RateGauge({ rate, required }: { rate: number | null; req
           %
         </tspan>
       </text>
-      <text x={100} y={126} textAnchor="middle" fontSize={10} letterSpacing={2} style={{ fill: "var(--mute)" }} className="font-tech">
-        BORDER {required}%
+      <text x={100} y={126} textAnchor="middle" fontSize={10} style={{ fill: "var(--mute)" }} className="font-tech">
+        基準 {required}%
       </text>
     </svg>
   );

@@ -31,7 +31,8 @@ export default function TimetableEditor({ value, onChange }: { value: TimetableV
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
+      <div className="space-y-4">
       <Stepper label="1日の最大時限" unit="限" value={periods} min={1} max={10} onChange={setPeriods} />
 
       <div className="grid grid-cols-6 gap-1 rounded-xl border border-line bg-ink/60 p-1">
@@ -40,7 +41,7 @@ export default function TimetableEditor({ value, onChange }: { value: TimetableV
             key={d}
             type="button"
             onClick={() => setDay(d)}
-            className={`rounded-lg py-2 text-sm font-black transition ${day === d ? "bg-neon text-ink shadow-[0_0_14px_rgba(34,228,255,0.45)]" : "text-mute"}`}
+            className={`rounded-lg py-2 text-sm font-black transition ${day === d ? "bg-neon text-ink shadow-[0_2px_8px_rgba(34,228,255,0.25)]" : "text-mute"}`}
           >
             {WEEKDAYS[d]}
           </button>
@@ -72,11 +73,12 @@ export default function TimetableEditor({ value, onChange }: { value: TimetableV
           </button>
         )}
       </div>
+      </div>
 
       <div>
-        <p className="mb-1.5 font-tech text-[10px] tracking-[0.3em] text-mute">WEEKLY</p>
+        <p className="mb-1.5 text-[11px] font-bold text-mute">1週間の一覧</p>
         <div className="overflow-hidden rounded-xl border border-line">
-          <table className="w-full table-fixed border-collapse text-center text-[10px]">
+          <table className="w-full table-fixed border-collapse text-center text-[10px] lg:text-xs">
             <thead>
               <tr className="bg-panel2">
                 <th className="w-7 py-1 font-tech text-mute" />
@@ -95,7 +97,7 @@ export default function TimetableEditor({ value, onChange }: { value: TimetableV
                     const s = timetable[d][i]?.trim();
                     return (
                       <td key={d} onClick={() => setDay(d)} className={`cursor-pointer truncate border-l border-line px-0.5 py-1.5 ${s ? "bg-neon/10 font-bold text-fg" : "text-line"}`}>
-                        {s ? s.slice(0, 4) : "・"}
+                        {s ? <><span className="lg:hidden">{s.slice(0, 4)}</span><span className="hidden lg:inline">{s.slice(0, 7)}</span></> : "・"}
                       </td>
                     );
                   })}

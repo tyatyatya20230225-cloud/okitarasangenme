@@ -6,7 +6,7 @@ import type { Status } from "@/lib/attendance/types";
 export type Send = (body: Record<string, unknown>, message?: string) => Promise<boolean>;
 
 export const btnPrimary =
-  "w-full rounded-xl bg-neon py-3 font-black tracking-wide text-ink shadow-[0_0_24px_rgba(34,228,255,0.35)] transition active:scale-[0.98] disabled:opacity-40";
+  "w-full rounded-xl bg-neon py-3 font-black tracking-wide text-ink shadow-[0_4px_14px_rgba(34,228,255,0.25)] transition active:scale-[0.98] disabled:opacity-40";
 export const btnGhost =
   "rounded-xl border border-line bg-panel2 px-4 py-2.5 text-sm font-bold text-fg transition hover:border-neon/60 active:scale-[0.98] disabled:opacity-40";
 export const inputCls =
@@ -28,13 +28,10 @@ export function Card({ children, className = "", accent = "bg-neon" }: { childre
   );
 }
 
-export function Title({ en, children, right }: { en: string; children: React.ReactNode; right?: React.ReactNode }) {
+export function Title({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-2">
-      <div>
-        <p className="font-tech text-[10px] font-bold tracking-[0.3em] text-neon">{en}</p>
-        <h2 className="font-display text-lg leading-tight">{children}</h2>
-      </div>
+      <h2 className="text-lg font-black leading-tight">{children}</h2>
       {right}
     </div>
   );
@@ -133,7 +130,7 @@ export function RecordEditor({
       <Stepper label="欠席したコマ" value={v.absent} min={0} max={v.total} onChange={(absent) => set({ absent })} />
       <Stepper label="遅刻したコマ" value={v.late} min={0} max={v.total - v.absent} onChange={(late) => set({ late })} />
       <button type="button" disabled={saving} onClick={() => onSave(v)} className={btnPrimary}>
-        {saving ? "SAVING…" : submitLabel}
+        {saving ? "保存中…" : submitLabel}
       </button>
     </div>
   );

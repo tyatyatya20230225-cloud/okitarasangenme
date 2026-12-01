@@ -29,9 +29,10 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
   const [copied, setCopied] = useState(false);
 
   return (
-    <>
+    <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="space-y-4">
       <Card>
-        <Title en="PROFILE">プロフィール</Title>
+        <Title>プロフィール</Title>
         <div className="space-y-3">
           <label className="block text-sm text-mute">
             ニックネーム
@@ -47,24 +48,27 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
           </div>
         </div>
       </Card>
+      </div>
+
+      <div className="space-y-4">
 
       <Card>
-        <Title en="DISPLAY">表示モード</Title>
+        <Title>表示モード</Title>
         <ThemeSelector />
         <p className="mt-2 text-[11px] text-mute">「自動」はスマホやPCの設定（ライト／ダーク）に合わせます。この端末だけに保存されます。</p>
       </Card>
 
       <Card>
-        <Title en="RULES">出席のルール</Title>
+        <Title>出席のルール</Title>
         <RuleFields value={settings} onChange={setSettings} />
       </Card>
 
       <button type="button" disabled={saving} onClick={() => send({ type: "settings", name, charName, species, settings }, "設定を保存しました")} className={btnPrimary}>
-        {saving ? "SAVING…" : "設定を保存"}
+        {saving ? "保存中…" : "設定を保存"}
       </button>
 
       <Card accent="bg-violet">
-        <Title en="TRANSFER CODE">引き継ぎコード</Title>
+        <Title>引き継ぎコード</Title>
         <p className="mb-2 text-xs text-mute">別の端末でこのコードを入力すると、同じデータを開けます。他の人には教えないこと。</p>
         <code className="block break-all rounded-lg border border-line bg-ink/70 px-3 py-2 font-mono text-xs text-neon">{data.id}</code>
         <button
@@ -84,6 +88,7 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
       <button type="button" onClick={onLogout} className="w-full py-2 text-xs font-bold text-mute">
         この端末からログアウト
       </button>
-    </>
+      </div>
+    </div>
   );
 }

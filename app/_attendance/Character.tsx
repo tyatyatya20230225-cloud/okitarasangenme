@@ -462,7 +462,7 @@ export default function Character({
       <ellipse cx={100} cy={186} rx={52} ry={7} fill={accent} opacity={0.18} />
       <g
         className={`${anim} [transform-box:fill-box] [transform-origin:50%_100%]`}
-        style={{ filter: `drop-shadow(0 0 ${mood === "happy" ? 10 : 6}px ${accent}${mood === "sad" ? "33" : "77"})` }}
+        style={{ filter: `drop-shadow(0 0 ${mood === "happy" ? 6 : 4}px ${accent}${mood === "sad" ? "22" : "44"})` }}
       >
         {stage === "egg" ? (
           <Core accent={accent} level={level} />

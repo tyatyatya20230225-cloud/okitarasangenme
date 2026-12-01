@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "授業に出るとキャラが育つ、ゲーム感覚の出席管理アプリ",
     start_url: "/",
     display: "standalone",
-    background_color: "#07070b",
+    background_color: "#0c1124",
     theme_color: "#07070b",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

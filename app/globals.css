@@ -3,7 +3,6 @@
 @theme inline {
   --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "BIZ UDPMincho", serif;
   --font-body: var(--font-body-src), "Hiragino Sans", "Yu Gothic", sans-serif;
-  --font-display: var(--font-display-src), var(--font-body-src), "Hiragino Sans", sans-serif;
   --font-tech: var(--font-tech-src), var(--font-body-src), sans-serif;
 
   /* 出席管理アプリの配色（実際の値は下の :root でテーマごとに切りかえ） */
@@ -79,9 +78,9 @@
   --hot: #ff3b5c;
   --amber: #ffb020;
   --violet: #9b6bff;
-  --grid: rgb(255 255 255 / 0.03);
-  --card-shadow: rgb(0 0 0 / 0.55);
-  --glow: 1;
+  --grid: rgb(255 255 255 / 0.02);
+  --card-shadow: rgb(0 0 0 / 0.45);
+  --glow: 0.5;
   --accent-text: 100%;
 }
 
@@ -102,7 +101,7 @@
     --violet: #7c3aed;
     --grid: rgb(20 20 40 / 0.05);
     --card-shadow: rgb(30 30 60 / 0.1);
-    --glow: 0.45;
+    --glow: 0.3;
     --accent-text: 62%;
   }
 }
@@ -121,7 +120,7 @@
   --violet: #7c3aed;
   --grid: rgb(20 20 40 / 0.05);
   --card-shadow: rgb(30 30 60 / 0.1);
-  --glow: 0.45;
+  --glow: 0.3;
   --accent-text: 62%;
 }
 

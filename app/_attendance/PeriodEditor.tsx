@@ -72,7 +72,7 @@ export default function PeriodEditor({
           全部出席で記録
         </button>
         <button type="button" disabled={saving} onClick={() => onSave(build(choice))} className={`${btnPrimary} py-2.5 text-sm`}>
-          {saving ? "SAVING…" : submitLabel}
+          {saving ? "保存中…" : submitLabel}
         </button>
       </div>
     </div>

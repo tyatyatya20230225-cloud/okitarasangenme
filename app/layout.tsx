@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Dela_Gothic_One, Orbitron, Zen_Kaku_Gothic_New } from "next/font/google";
+import { Orbitron, Zen_Kaku_Gothic_New } from "next/font/google";
 import { THEME_BOOT_SCRIPT } from "@/lib/attendance/theme-boot";
 import "./globals.css";
 
@@ -8,15 +8,6 @@ const body = Zen_Kaku_Gothic_New({
   weight: ["400", "700", "900"],
   subsets: ["latin"],
   variable: "--font-body-src",
-  display: "swap",
-  preload: false,
-});
-
-// 見出し：極太ゴシック
-const display = Dela_Gothic_One({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-display-src",
   display: "swap",
   preload: false,
 });
@@ -51,7 +42,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ja" suppressHydrationWarning className={`h-full antialiased ${body.variable} ${display.variable} ${tech.variable}`}>
+    <html lang="ja" suppressHydrationWarning className={`h-full antialiased ${body.variable} ${tech.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

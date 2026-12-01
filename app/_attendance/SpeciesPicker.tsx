@@ -5,10 +5,10 @@ import Character from "./Character";
 import { accentText } from "./parts";
 
 const EVOLUTION = [
-  { stage: "egg", level: 1, label: "CORE" },
-  { stage: "baby", level: 3, label: "LV.3" },
-  { stage: "kid", level: 6, label: "LV.6" },
-  { stage: "adult", level: 10, label: "LV.10" },
+  { stage: "egg", level: 1, label: "たまご" },
+  { stage: "baby", level: 3, label: "Lv.3" },
+  { stage: "kid", level: 6, label: "Lv.6" },
+  { stage: "adult", level: 10, label: "Lv.10" },
 ] as const;
 
 export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; onChange: (s: SpeciesId) => void }) {
@@ -39,7 +39,7 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
       </div>
       <div className="mt-2 rounded-xl border border-line bg-ink/60 px-3 py-2.5">
         <p className="text-xs">
-          <span className="font-tech font-bold tracking-widest" style={{ color: accentText(selected.accent) }}>
+          <span className="font-bold" style={{ color: accentText(selected.accent) }}>
             {selected.name}
           </span>
           <span className="ml-2 text-mute">{selected.desc}</span>
@@ -52,7 +52,7 @@ export default function SpeciesPicker({ value, onChange }: { value: SpeciesId; o
                 <div className="h-12 w-12">
                   <Character species={value} stage={e.stage} level={e.level} mood="normal" animate={false} />
                 </div>
-                <span className="font-tech text-[9px] text-mute">{e.label}</span>
+                <span className="text-[10px] text-mute">{e.label}</span>
               </div>
             </div>
           ))}

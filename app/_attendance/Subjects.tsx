@@ -6,10 +6,10 @@ import type { Tab } from "./Home";
 import { Card, RateBar, Title, btnPrimary, glowOf, rateColor } from "./parts";
 
 const LEVEL_META: Record<SubjectStat["level"], { tag: string; cls: string }> = {
-  danger: { tag: "DANGER", cls: "border-hot text-hot" },
-  warn: { tag: "CAUTION", cls: "border-amber text-amber" },
-  ok: { tag: "SAFE", cls: "border-volt text-volt" },
-  none: { tag: "NO DATA", cls: "border-line text-mute" },
+  danger: { tag: "危険", cls: "border-hot text-hot" },
+  warn: { tag: "注意", cls: "border-amber text-amber" },
+  ok: { tag: "安全", cls: "border-volt text-volt" },
+  none: { tag: "記録なし", cls: "border-line text-mute" },
 };
 
 function message(x: SubjectStat, required: number): string {
@@ -28,7 +28,7 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
   if (stats.length === 0) {
     return (
       <Card accent="bg-amber">
-        <Title en="SUBJECTS">科目別の出席率</Title>
+        <Title>科目別の出席率</Title>
         <p className="mb-4 text-sm text-mute">時間割を登録して、コマごとに出席を記録すると、科目ごとの出席率がここに表示されます。</p>
         <button type="button" onClick={() => go("timetable")} className={btnPrimary}>
           時間割を登録する
@@ -40,18 +40,18 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
   return (
     <>
       <Card accent={danger ? "bg-hot" : "bg-volt"}>
-        <Title en="SUBJECTS">科目別の出席率</Title>
+        <Title>科目別の出席率</Title>
         <div className="grid grid-cols-3 gap-2 text-center">
           {(
             [
-              ["DANGER", stats.filter((x) => x.level === "danger").length, "text-hot"],
-              ["CAUTION", stats.filter((x) => x.level === "warn").length, "text-amber"],
-              ["SAFE", stats.filter((x) => x.level === "ok").length, "text-volt"],
+              ["危険", stats.filter((x) => x.level === "danger").length, "text-hot"],
+              ["注意", stats.filter((x) => x.level === "warn").length, "text-amber"],
+              ["安全", stats.filter((x) => x.level === "ok").length, "text-volt"],
             ] as const
           ).map(([label, n, cls]) => (
             <div key={label} className="rounded-xl border border-line bg-ink/60 py-2">
               <p className={`font-tech text-2xl font-black ${cls}`}>{n}</p>
-              <p className="font-tech text-[9px] tracking-widest text-mute">{label}</p>
+              <p className="text-[11px] font-bold text-mute">{label}</p>
             </div>
           ))}
         </div>
@@ -61,14 +61,15 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
         </p>
       </Card>
 
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {stats.map((x) => {
         const meta = LEVEL_META[x.level];
         return (
           <Card key={x.subject} accent={x.level === "danger" ? "bg-hot" : x.level === "warn" ? "bg-amber" : x.level === "ok" ? "bg-volt" : "bg-line"}>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <span className={`rounded border px-1.5 py-0.5 font-tech text-[9px] font-bold tracking-widest ${meta.cls}`}>{meta.tag}</span>
-                <h3 className="mt-1.5 truncate font-display text-lg">{x.subject}</h3>
+                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${meta.cls}`}>{meta.tag}</span>
+                <h3 className="mt-1.5 truncate text-lg font-black">{x.subject}</h3>
                 {x.weekly > 0 && <p className="text-[11px] text-mute">週{x.weekly}コマ</p>}
               </div>
               <p className="shrink-0 font-tech text-3xl font-black" style={{ color: rateColor(x.rate, st.requiredRate), textShadow: `0 0 12px ${glowOf(rateColor(x.rate, st.requiredRate), 40)}` }}>
@@ -92,6 +93,7 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
           </Card>
         );
       })}
+      </div>
     </>
   );
 }

@@ -184,10 +184,10 @@ export function stageOf(level: number): Stage {
 }
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  egg: "コア",
+  egg: "たまご",
   baby: "ルーキー",
-  kid: "ソルジャー",
-  adult: "レジェンド",
+  kid: "レギュラー",
+  adult: "エース",
 };
 
 export type Mood = "happy" | "normal" | "sad";

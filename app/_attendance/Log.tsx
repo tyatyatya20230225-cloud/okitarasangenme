@@ -21,9 +21,9 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
   const save = (body: Record<string, unknown>) => send({ type: "record", date, ...body }, `${formatDate(date)}を記録しました`);
 
   return (
-    <>
+    <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <Card>
-        <Title en="EDIT LOG">過去の日を記録・修正</Title>
+        <Title>過去の日を記録・修正</Title>
         <label className="mb-4 flex items-center justify-between gap-3 text-sm text-mute">
           <span className="shrink-0">日付</span>
           <input type="date" value={date} max={toDateStr(new Date())} onChange={(e) => setDate(e.target.value)} className={`${inputCls} w-auto [color-scheme:dark]`} />
@@ -46,7 +46,7 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
       </Card>
 
       <Card>
-        <Title en="HISTORY">これまでの記録（{recs.length}日）</Title>
+        <Title>これまでの記録（{recs.length}日）</Title>
         {recs.length === 0 && <p className="text-sm text-mute">まだ記録がありません</p>}
         <ul className="divide-y divide-line">
           {recs.map((r) => (
@@ -92,6 +92,6 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
           ))}
         </ul>
       </Card>
-    </>
+    </div>
   );
 }

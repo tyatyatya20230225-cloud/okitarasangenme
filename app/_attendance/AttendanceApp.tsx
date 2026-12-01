@@ -114,7 +114,7 @@ export default function AttendanceApp() {
       setData(next);
       if (after > before) {
         const evolved = stageOf(after) !== stageOf(before);
-        setToast(evolved ? `EVOLUTION!! ${next.charName}が「${STAGE_LABEL[stageOf(after)]}」に進化した` : `LEVEL UP!! LV.${after}`);
+        setToast(evolved ? `${next.charName}が「${STAGE_LABEL[stageOf(after)]}」に成長しました！` : `レベルアップ！ Lv.${after}`);
       } else if (message) {
         setToast(message);
       }
@@ -140,20 +140,42 @@ export default function AttendanceApp() {
   }
 
   return (
-    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] font-body text-fg">
+    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] font-body md:px-8 md:pb-12 text-fg">
       <div className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))]">
         <ThemeButton />
       </div>
       <header className="mb-6 text-center">
         <p className="text-[11px] font-bold tracking-[0.4em] text-neon">出席 × 育成</p>
-        <h1 className="mt-1 font-tech text-4xl font-black tracking-wider drop-shadow-[0_0_18px_rgba(34,228,255,0.35)]" aria-label="Attend+">
+        <h1 className="mt-1 font-tech text-4xl font-black tracking-wider drop-shadow-[0_0_10px_rgba(34,228,255,0.2)]" aria-label="Attend+">
           <span className="bg-linear-to-r from-fg to-violet bg-clip-text text-transparent">Attend</span>
           <span className="text-neon">+</span>
         </h1>
       </header>
 
-      <main className="w-full max-w-md space-y-4">
-        {status === "loading" && <p className="py-20 text-center font-tech text-sm tracking-[0.3em] text-mute">LOADING…</p>}
+      {status === "ready" && (
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:static md:z-auto md:mb-6 md:w-full md:max-w-3xl md:rounded-2xl md:border md:bg-panel/80 md:pb-0 lg:max-w-6xl">
+          <div className="mx-auto flex max-w-md md:max-w-none md:gap-1 md:p-1.5">
+            {TABS.map(({ key, icon, label }) => {
+              const on = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => go(key)}
+                  className={`relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold transition md:flex-row md:justify-center md:gap-2 md:rounded-xl md:text-sm ${on ? "text-neon md:bg-neon/10" : "text-mute md:hover:text-fg"}`}
+                >
+                  {on && <span className="absolute top-0 h-0.5 w-8 rounded-b bg-neon md:hidden" />}
+                  <Icon name={icon} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      <main className={`w-full space-y-4 ${status === "ready" ? "max-w-md md:max-w-3xl lg:max-w-6xl" : "max-w-md md:max-w-xl"}`}>
+        {status === "loading" && <p className="py-20 text-center text-sm text-mute">読み込み中…</p>}
         {status === "setup" && <Setup onDone={onReady} create={api} login={fetchUser} />}
         {status === "ready" && data && (
           <>
@@ -180,27 +202,11 @@ export default function AttendanceApp() {
       </main>
 
       {toast && (
-        <div className="fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top))] z-50 -translate-x-1/2 animate-toast whitespace-nowrap rounded-lg border border-neon bg-ink/95 px-5 py-3 text-sm font-bold text-neon shadow-[0_0_24px_rgba(34,228,255,0.45)]">
+        <div className="fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top))] z-50 -translate-x-1/2 animate-toast whitespace-nowrap rounded-lg border border-neon bg-ink/95 px-5 py-3 text-sm font-bold text-neon shadow-[0_6px_20px_rgba(0,0,0,0.25)]">
           {toast}
         </div>
       )}
 
-      {status === "ready" && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <div className="mx-auto flex max-w-md">
-            {TABS.map(({ key, icon, label }) => {
-              const on = tab === key;
-              return (
-                <button key={key} type="button" onClick={() => go(key)} className={`relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold transition ${on ? "text-neon" : "text-mute"}`}>
-                  {on && <span className="absolute top-0 h-0.5 w-8 rounded-b bg-neon shadow-[0_0_10px_rgba(34,228,255,0.9)]" />}
-                  <Icon name={icon} />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
     </div>
   );
 }
@@ -216,14 +222,16 @@ function TimetableTab({ data, saving, send }: { data: UserData; saving: boolean;
   return (
     <>
       <Card>
-        <Title en="TIMETABLE">時間割</Title>
+        <Title>時間割</Title>
         <p className="-mt-2 mb-4 text-xs text-mute">同じ科目は同じ名前で入れると、科目別の出席率にまとめて集計されます。</p>
         <TimetableEditor value={tt} onChange={setTt} />
       </Card>
-      <button type="button" disabled={saving} onClick={() => send({ type: "timetable", timetable: tt.timetable, periodsPerDay: tt.periods }, "時間割を保存しました")} className={btnPrimary}>
-        {saving ? "SAVING…" : "時間割を保存"}
-      </button>
-      <p className="text-center text-[11px] text-mute">※ すでに記録したコマの科目名は変わりません</p>
+      <div className="md:flex md:items-center md:justify-end md:gap-4">
+        <p className="mb-3 text-center text-[11px] text-mute md:order-first md:mb-0">※ すでに記録したコマの科目名は変わりません</p>
+        <button type="button" disabled={saving} onClick={() => send({ type: "timetable", timetable: tt.timetable, periodsPerDay: tt.periods }, "時間割を保存しました")} className={`${btnPrimary} md:w-64`}>
+          {saving ? "保存中…" : "時間割を保存"}
+        </button>
+      </div>
     </>
   );
 }

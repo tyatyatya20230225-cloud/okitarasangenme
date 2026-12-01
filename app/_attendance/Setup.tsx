@@ -9,7 +9,7 @@ import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
 import { RuleFields } from "./SettingsView";
 import { Card, Title, btnGhost, btnPrimary, inputCls } from "./parts";
 
-const STEPS = ["PROFILE", "TIMETABLE", "RULES"] as const;
+const STEPS = ["キャラ", "時間割", "ルール"] as const;
 
 export default function Setup({
   onDone,
@@ -58,8 +58,8 @@ export default function Setup({
           {STEPS.map((s, i) => (
             <div key={s} className="flex-1">
               <div className={`h-1 rounded-full ${i <= step ? "bg-neon shadow-[0_0_8px_rgba(34,228,255,0.7)]" : "bg-line"}`} />
-              <p className={`mt-1 font-tech text-[9px] tracking-widest ${i === step ? "text-neon" : "text-mute"}`}>
-                {i + 1}.{s}
+              <p className={`mt-1 text-[10px] font-bold ${i === step ? "text-neon" : "text-mute"}`}>
+                {i + 1}. {s}
               </p>
             </div>
           ))}
@@ -70,10 +70,10 @@ export default function Setup({
 
       {mode === "code" ? (
         <div className="space-y-3">
-          <Title en="TRANSFER">引き継ぎコードでログイン</Title>
+          <Title>引き継ぎコードでログイン</Title>
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className={`${inputCls} font-mono text-xs`} />
           <button type="button" disabled={busy || !code.trim()} onClick={() => run(() => login(code.trim().toLowerCase()))} className={btnPrimary}>
-            {busy ? "LOADING…" : "データを開く"}
+            {busy ? "読み込み中…" : "データを開く"}
           </button>
           <button type="button" onClick={() => setMode("new")} className="w-full text-xs font-bold text-mute">
             ‹ 新しくはじめる
@@ -81,7 +81,7 @@ export default function Setup({
         </div>
       ) : step === 0 ? (
         <div className="space-y-4">
-          <Title en="STEP 1">相棒を選べ</Title>
+          <Title>キャラを選ぼう</Title>
           <div className="mx-auto h-36 w-36">
             <Character species={species} stage="egg" level={1} mood="normal" />
           </div>
@@ -103,7 +103,7 @@ export default function Setup({
         </div>
       ) : step === 1 ? (
         <div className="space-y-4">
-          <Title en="STEP 2" right={<span className="font-tech text-xs text-mute">{filled} SLOTS</span>}>
+          <Title right={<span className="text-xs text-mute">{filled}コマ入力済み</span>}>
             時間割を入力
           </Title>
           <p className="-mt-2 text-xs text-mute">曜日を切りかえて、各時限の科目名を入れてください。同じ科目は同じ名前で入れると、科目別に集計されます。</p>
@@ -119,7 +119,7 @@ export default function Setup({
         </div>
       ) : (
         <div className="space-y-4">
-          <Title en="STEP 3">出席のルール</Title>
+          <Title>出席のルール</Title>
           <p className="-mt-2 text-xs text-mute">学校のルールに合わせてください。あとから「設定」で変更できます。</p>
           <RuleFields value={settings} onChange={setSettings} />
           <div className="grid grid-cols-[auto_1fr] gap-2">
@@ -132,7 +132,7 @@ export default function Setup({
               onClick={() => run(() => create({ type: "create", name, charName, species, timetable: tt.timetable, settings: { ...settings, periodsPerDay: tt.periods } }))}
               className={btnPrimary}
             >
-              {busy ? "BOOTING…" : "スタート"}
+              {busy ? "準備中…" : "スタート"}
             </button>
           </div>
         </div>
