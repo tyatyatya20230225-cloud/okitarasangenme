@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Splash from "./Splash";
 import { STAGE_LABEL, levelInfo, settingsOf, stageOf, summarize } from "@/lib/attendance/calc";
 import { emptyTimetable, type UserData } from "@/lib/attendance/types";
 import Home, { type Tab } from "./Home";
@@ -17,6 +18,13 @@ import { ThemeButton } from "./theme";
 const KEY = "shusseki-user-id";
 
 type Status = "loading" | "setup" | "ready";
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return "おはよう";
+  if (h >= 11 && h < 18) return "こんにちは";
+  return "こんばんは";
+}
 
 function readId(): string | null {
   try {
@@ -83,6 +91,18 @@ export default function AttendanceApp() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [splash, setSplash] = useState(true);
+  const dataRef = useRef<UserData | null>(null);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  // 起動演出が終わったら、ログイン済みの人にあいさつする
+  const onSplashDone = useCallback(() => {
+    setSplash(false);
+    const d = dataRef.current;
+    if (d) setToast(`${greeting()}、${d.name}さん！`);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -142,11 +162,13 @@ export default function AttendanceApp() {
   }
 
   return (
-    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] font-body md:px-8 md:pb-12 text-fg">
+    <>
+    {splash && <Splash ready={status !== "loading"} onDone={onSplashDone} />}
+    <div className="hud-bg relative flex flex-1 flex-col items-center px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] font-body md:px-8 md:pb-12 text-fg" style={splash ? { visibility: "hidden" } : undefined}>
       <div className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))]">
         <ThemeButton />
       </div>
-      <header className="mb-6 text-center">
+      <header className={`mb-6 text-center ${splash ? "" : "app-enter"}`}>
         <p className="text-[11px] font-bold tracking-[0.4em] text-neon">出席 × 育成</p>
         <h1 className="mt-1 font-tech text-4xl font-black tracking-wider drop-shadow-[0_0_10px_rgba(34,228,255,0.2)]" aria-label="Attend+">
           <span className="bg-linear-to-r from-fg to-violet bg-clip-text text-transparent">Attend</span>
@@ -176,7 +198,7 @@ export default function AttendanceApp() {
         </nav>
       )}
 
-      <main className={`w-full space-y-4 ${status === "ready" ? "max-w-md md:max-w-3xl lg:max-w-6xl" : "max-w-md md:max-w-xl"}`}>
+      <main className={`w-full space-y-4 ${splash ? "" : "app-enter"} ${status === "ready" ? "max-w-md md:max-w-3xl lg:max-w-6xl" : "max-w-md md:max-w-xl"}`}>
         {status === "loading" && <p className="py-20 text-center text-sm text-mute">読み込み中…</p>}
         {status === "setup" && <Setup onDone={onReady} create={api} login={fetchUser} />}
         {status === "ready" && data && (
@@ -210,6 +232,7 @@ export default function AttendanceApp() {
       )}
 
     </div>
+    </>
   );
 }
 

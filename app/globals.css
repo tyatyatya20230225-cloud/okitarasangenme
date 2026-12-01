@@ -42,9 +42,10 @@
   50% { transform: scale(1.02, 0.96); }
 }
 
+/* 横の中央寄せは translate（-translate-x-1/2）に任せ、ここでは縦の動きだけ */
 @keyframes toast {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes glow {
@@ -139,4 +140,144 @@ body {
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: auto, auto, 28px 28px, 28px 28px;
   background-attachment: fixed;
+}
+
+/* ---------- 起動画面（スプラッシュ） ---------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: var(--ink);
+  transition: opacity 0.55s ease, transform 0.55s ease, filter 0.55s ease;
+}
+.splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.08);
+  filter: blur(6px);
+  pointer-events: none;
+}
+/* 背景：グリッドがゆっくり流れ、中央に光がにじむ */
+.splash-grid {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  animation: splash-grid 6s linear infinite;
+  mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 70%);
+}
+.splash-aura {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(34 228 255 / calc(0.22 * var(--glow))), rgb(155 107 255 / calc(0.14 * var(--glow))) 40%, transparent 70%);
+  animation: splash-aura 2.4s ease-out both;
+}
+.splash-logo { position: relative; width: 132px; height: 132px; }
+.splash-orbit { transform-origin: 60px 60px; animation: splash-spin 8s linear infinite, splash-fade 0.6s 0.2s ease-out both; }
+.splash-ring { stroke-dasharray: 315; stroke-dashoffset: 315; animation: splash-draw 1s 0.15s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.splash-check { stroke-dasharray: 70; stroke-dashoffset: 70; animation: splash-draw 0.45s 0.95s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+.splash-burst {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--neon);
+  opacity: 0;
+  animation: splash-burst 0.9s 1.1s ease-out forwards;
+}
+.splash-sub {
+  margin-top: 28px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.9em;
+  padding-left: 0.9em;
+  color: var(--neon);
+  opacity: 0;
+  animation: splash-sub 0.8s 1.15s ease-out forwards;
+}
+.splash-title {
+  position: relative;
+  margin-top: 6px;
+  display: flex;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  padding: 0 6px;
+}
+.splash-char {
+  display: inline-block;
+  opacity: 0;
+  animation: splash-char 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.splash-plus {
+  display: inline-block;
+  color: var(--neon);
+  opacity: 0;
+  filter: drop-shadow(0 0 10px rgb(34 228 255 / var(--glow)));
+  animation: splash-plus 0.6s 1.95s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+/* 文字の上を光が横切る */
+.splash-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: splash-shine 0.9s 2.15s ease-in-out forwards;
+  mix-blend-mode: overlay;
+}
+.splash-bar {
+  position: absolute;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  width: 180px;
+  opacity: 0;
+  animation: splash-fade 0.4s 0.3s ease-out forwards;
+}
+.splash-bar-track { height: 2px; border-radius: 9999px; background: var(--line); overflow: hidden; }
+.splash-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--neon), var(--violet));
+  box-shadow: 0 0 8px var(--neon);
+  transition: width 0.5s ease;
+}
+
+@keyframes splash-grid { to { transform: translateY(28px); } }
+@keyframes splash-aura { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes splash-spin { to { transform: rotate(360deg); } }
+@keyframes splash-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes splash-burst {
+  0% { opacity: 0.9; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+@keyframes splash-sub {
+  from { opacity: 0; letter-spacing: 1.6em; padding-left: 1.6em; }
+  to { opacity: 1; letter-spacing: 0.9em; padding-left: 0.9em; }
+}
+@keyframes splash-char {
+  from { opacity: 0; transform: translateY(70%); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes splash-plus {
+  from { opacity: 0; transform: scale(0) rotate(-180deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes splash-shine { to { transform: translateX(120%); } }
+
+/* 起動画面のあと、アプリがふわっと出てくる */
+.app-enter { animation: app-enter 0.6s ease-out both; }
+@keyframes app-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* 動きを減らす設定の人には演出を出さない */
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .splash::after, .splash-title::after, .app-enter { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
 }
