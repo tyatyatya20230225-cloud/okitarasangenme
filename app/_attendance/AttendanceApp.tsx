@@ -67,7 +67,7 @@ async function fetchUser(id: string): Promise<UserData> {
 }
 
 const TABS: { key: Tab; icon: Parameters<typeof Icon>[0]["name"]; label: string }[] = [
-  { key: "home", icon: "home", label: "HOME" },
+  { key: "home", icon: "home", label: "ホーム" },
   { key: "subjects", icon: "chart", label: "科目" },
   { key: "timetable", icon: "grid", label: "時間割" },
   { key: "log", icon: "log", label: "記録" },
