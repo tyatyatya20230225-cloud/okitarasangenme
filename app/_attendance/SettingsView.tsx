@@ -6,6 +6,7 @@ import { normalizeSpecies, type SpeciesId } from "@/lib/attendance/species";
 import type { Settings, UserData } from "@/lib/attendance/types";
 import SpeciesPicker from "./SpeciesPicker";
 import NotifySettings from "./NotifySettings";
+import AccountSettings from "./AccountSettings";
 import { CALENDARS } from "@/lib/attendance/calendar";
 import { ThemeSelector } from "./theme";
 import { Card, Stepper, Title, btnGhost, btnPrimary, inputCls, type Send } from "./parts";
@@ -74,6 +75,8 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
   return (
     <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <div className="space-y-4">
+      <AccountSettings data={data} saving={saving} send={send} />
+
       <Card>
         <Title>プロフィール</Title>
         <div className="space-y-3">
@@ -114,7 +117,7 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
 
       <Card accent="bg-violet">
         <Title>引き継ぎコード</Title>
-        <p className="mb-2 text-xs text-mute">別の端末でこのコードを入力すると、同じデータを開けます。他の人には教えないこと。</p>
+        <p className="mb-2 text-xs text-mute">{data.auth ? "アカウントでログインできない時の予備です。" : ""}別の端末でこのコードを入力すると、同じデータを開けます。他の人には教えないこと。</p>
         <code className="block break-all rounded-lg border border-line bg-ink/70 px-3 py-2 font-mono text-xs text-neon">{data.id}</code>
         <button
           type="button"
@@ -130,7 +133,16 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
         </button>
       </Card>
 
-      <button type="button" onClick={onLogout} className="w-full py-2 text-xs font-bold text-mute">
+      <button
+        type="button"
+        onClick={() => {
+          const msg = data.auth
+            ? `ログアウトします。もう一度使うときは、ID「${data.auth.loginId}」とパスワードでログインしてください。`
+            : "アカウントを作っていないため、ログアウトすると引き継ぎコードがないとデータに戻れません。ログアウトしますか？";
+          if (confirm(msg)) onLogout();
+        }}
+        className="w-full py-2 text-xs font-bold text-mute"
+      >
         この端末からログアウト
       </button>
       </div>

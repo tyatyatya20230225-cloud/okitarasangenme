@@ -9,6 +9,7 @@ import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
 import PresetPicker from "./PresetPicker";
 import { presetTimetable } from "@/lib/attendance/presets";
 import { RuleFields } from "./SettingsView";
+import { AccountFields, accountError } from "./AccountFields";
 import { Card, Title, btnGhost, btnPrimary, inputCls } from "./parts";
 
 const STEPS = ["キャラ", "時間割", "ルール"] as const;
@@ -22,7 +23,10 @@ export default function Setup({
   create: (body: Record<string, unknown>) => Promise<UserData>;
   login: (code: string) => Promise<UserData>;
 }) {
-  const [mode, setMode] = useState<"new" | "code">("new");
+  const [mode, setModeRaw] = useState<"new" | "code" | "login">("new");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
+  const [makeAccount, setMakeAccount] = useState(true);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [charName, setCharName] = useState<string>(speciesInfo(DEFAULT_SPECIES).name);
@@ -38,6 +42,10 @@ export default function Setup({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const setMode = (m: "new" | "code" | "login") => {
+    setError("");
+    setModeRaw(m);
+  };
 
   async function run(fn: () => Promise<UserData>) {
     setBusy(true);
@@ -69,9 +77,31 @@ export default function Setup({
         </div>
       )}
 
-      {error && <p className="mb-3 rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
+      {error && !(mode === "new" && step === 2) && <p className="mb-3 rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
 
-      {mode === "code" ? (
+      {mode === "login" ? (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => create({ type: "login", loginId: loginId.trim(), password }));
+          }}
+        >
+          <Title>ログイン</Title>
+          <AccountFields loginId={loginId} password={password} onLoginId={setLoginId} onPassword={setPassword} newPassword={false} />
+          <button type="submit" disabled={busy || !loginId.trim() || !password} className={btnPrimary}>
+            {busy ? "ログイン中…" : "ログイン"}
+          </button>
+          <div className="flex justify-between text-xs font-bold text-mute">
+            <button type="button" onClick={() => setMode("new")}>
+              ‹ 新しくはじめる
+            </button>
+            <button type="button" onClick={() => setMode("code")}>
+              引き継ぎコードで開く
+            </button>
+          </div>
+        </form>
+      ) : mode === "code" ? (
         <div className="space-y-3">
           <Title>引き継ぎコードでログイン</Title>
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className={`${inputCls} font-mono text-xs`} />
@@ -100,9 +130,15 @@ export default function Setup({
           <button type="button" onClick={() => setStep(1)} className={btnPrimary}>
             次へ：時間割の入力
           </button>
-          <button type="button" onClick={() => setMode("code")} className="w-full text-xs font-bold text-mute">
-            引き継ぎコードを持っている
-          </button>
+          <div className="rounded-xl border border-line bg-ink/40 p-3 text-center">
+            <p className="mb-2 text-xs text-mute">ほかの端末ですでに使っている人</p>
+            <button type="button" onClick={() => setMode("login")} className={`${btnGhost} w-full`}>
+              IDとパスワードでログイン
+            </button>
+            <button type="button" onClick={() => setMode("code")} className="mt-2 text-[11px] font-bold text-mute underline decoration-dotted">
+              引き継ぎコードで開く
+            </button>
+          </div>
         </div>
       ) : step === 1 ? (
         <div className="space-y-4">
@@ -149,6 +185,19 @@ export default function Setup({
           <Title>出席のルール</Title>
           <p className="-mt-2 text-xs text-mute">学校のルールに合わせてください。あとから「設定」で変更できます。</p>
           <RuleFields value={settings} onChange={setSettings} />
+          <div className="rounded-xl border border-line bg-ink/40 p-3">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" checked={makeAccount} onChange={(e) => setMakeAccount(e.target.checked)} className="h-4 w-4 accent-[var(--neon)]" />
+              アカウントを作る（おすすめ）
+            </label>
+            <p className="mt-1 text-[11px] text-mute">IDとパスワードで、スマホとPCなど別の端末からも同じデータを使えます。あとで「設定」からも作れます。</p>
+            {makeAccount && (
+              <div className="mt-3">
+                <AccountFields loginId={loginId} password={password} onLoginId={setLoginId} onPassword={setPassword} />
+              </div>
+            )}
+          </div>
+          {error && <p className="rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => setStep(1)} className={btnGhost}>
               戻る
@@ -156,7 +205,22 @@ export default function Setup({
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => create({ type: "create", name, charName, species, timetable: tt.timetable, settings: { ...settings, periodsPerDay: tt.periods } }))}
+              onClick={() => {
+                const withAccount = makeAccount && (loginId || password);
+                const err = withAccount ? accountError(loginId.trim(), password) : null;
+                if (err) return setError(err);
+                run(() =>
+                  create({
+                    type: "create",
+                    name,
+                    charName,
+                    species,
+                    timetable: tt.timetable,
+                    settings: { ...settings, periodsPerDay: tt.periods },
+                    ...(withAccount ? { loginId: loginId.trim(), password } : {}),
+                  }),
+                );
+              }}
               className={btnPrimary}
             >
               {busy ? "準備中…" : "スタート"}

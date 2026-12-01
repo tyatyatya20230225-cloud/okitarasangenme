@@ -54,6 +54,7 @@ export type UserData = {
   settings: Settings;
   records: Record<string, DayRecord>;
   notify?: NotifySettings;
+  auth?: { loginId: string; salt?: string; hash?: string }; // salt・hash はサーバーだけが持つ
   createdAt: string;
 };
 

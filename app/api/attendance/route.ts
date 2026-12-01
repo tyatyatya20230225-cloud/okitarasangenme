@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "crypto";
-import { ID_RE, loadUser, saveUser, setNotifyUser } from "@/lib/attendance/store";
+import {
+  ID_RE,
+  claimLogin,
+  clearLoginFails,
+  findLogin,
+  loadUser,
+  loginLocked,
+  recordLoginFail,
+  releaseLogin,
+  saveUser,
+  setNotifyUser,
+} from "@/lib/attendance/store";
+import { LOGIN_ID_RE, PASSWORD_MIN, hashPassword, normalizeLoginId, verifyPassword } from "@/lib/attendance/auth";
 import { isCalendarId } from "@/lib/attendance/calendar";
 import { dailyMessage, nowJst, pushReady, sendPush } from "@/lib/attendance/notify";
 import { normalizeSpecies, speciesInfo } from "@/lib/attendance/species";
@@ -81,12 +93,35 @@ function bad(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
+// パスワードのハッシュは端末に返さない
+function out(data: UserData) {
+  return NextResponse.json({ ...data, auth: data.auth ? { loginId: data.auth.loginId } : undefined });
+}
+
+// ログインIDとパスワードの形をチェック。問題があればエラーメッセージ
+function checkAccount(loginId: string, password: unknown): string | null {
+  if (!LOGIN_ID_RE.test(loginId)) return "IDは半角の英小文字・数字・記号（_ . -）で3〜20文字にしてください";
+  if (typeof password !== "string" || password.length < PASSWORD_MIN || password.length > 100) return `パスワードは${PASSWORD_MIN}文字以上にしてください`;
+  return null;
+}
+
+// アカウントを設定する（IDの確保とパスワードのハッシュ化）。失敗したらエラーメッセージ
+async function setAccount(data: UserData, loginId: string, password: string): Promise<string | null> {
+  const err = checkAccount(loginId, password);
+  if (err) return err;
+  if (!(await claimLogin(loginId, data.id))) return "そのIDはすでに使われています。別のIDにしてください";
+  const old = data.auth?.loginId;
+  if (old && old !== loginId) await releaseLogin(old, data.id);
+  data.auth = { loginId, ...(await hashPassword(password)) };
+  return null;
+}
+
 export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id") ?? "";
   if (!ID_RE.test(id)) return bad("コードの形式が正しくありません");
   const data = await loadUser(id);
   if (!data) return bad("データが見つかりません", 404);
-  return NextResponse.json(data);
+  return out(data);
 }
 
 export async function POST(req: NextRequest) {
@@ -109,8 +144,31 @@ export async function POST(req: NextRequest) {
       records: {},
       createdAt: new Date().toISOString(),
     };
+    // アカウントも一緒に作る（任意）
+    const loginId = normalizeLoginId(body.loginId);
+    if (loginId) {
+      const err = await setAccount(data, loginId, String(body.password ?? ""));
+      if (err) return bad(err);
+    }
     await saveUser(data);
-    return NextResponse.json(data);
+    return out(data);
+  }
+
+  if (body.type === "login") {
+    const loginId = normalizeLoginId(body.loginId);
+    const password = typeof body.password === "string" ? body.password : "";
+    const fail = "IDかパスワードがちがいます";
+    if (!LOGIN_ID_RE.test(loginId) || !password) return bad(fail, 401);
+    if (await loginLocked(loginId)) return bad("ログインの失敗が続いたため、15分ほどロックしています。時間をおいて試してください", 429);
+    const owner = await findLogin(loginId);
+    const user = owner ? await loadUser(owner) : null;
+    const a = user?.auth;
+    if (!user || !a?.salt || !a.hash || a.loginId !== loginId || !(await verifyPassword(password, a.salt, a.hash))) {
+      await recordLoginFail(loginId);
+      return bad(fail, 401);
+    }
+    await clearLoginFails(loginId);
+    return out(user);
   }
 
   const id = typeof body.id === "string" ? body.id : "";
@@ -178,12 +236,23 @@ export async function POST(req: NextRequest) {
         break;
       }
       if (sent === 0) return bad("通知を送れませんでした。通知をいったんオフにして、もう一度オンにしてください。", 502);
-      return NextResponse.json(data);
+      return out(data);
+    }
+    case "account": {
+      // アカウントの登録・ID変更・パスワード変更。登録済みなら今のパスワードが必要
+      const a = data.auth;
+      if (a?.salt && a.hash) {
+        const cur = typeof body.currentPassword === "string" ? body.currentPassword : "";
+        if (!cur || !(await verifyPassword(cur, a.salt, a.hash))) return bad("今のパスワードがちがいます", 401);
+      }
+      const err = await setAccount(data, normalizeLoginId(body.loginId) || a?.loginId || "", String(body.password ?? ""));
+      if (err) return bad(err);
+      break;
     }
     default:
       return bad("不明な操作です");
   }
 
   await saveUser(data);
-  return NextResponse.json(data);
+  return out(data);
 }

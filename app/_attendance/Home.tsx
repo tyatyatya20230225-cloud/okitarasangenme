@@ -69,7 +69,11 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
 
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <div className="space-y-4">
-      <NotifyHint data={data} go={go} />
+      {!data.auth ? (
+        <Hint storageKey="attend-account-hint-closed" title="アカウントを作ろう" body="IDとパスワードで、スマホとPCから同じデータを使えます。" go={go} />
+      ) : (
+        !data.notify?.enabled && <Hint storageKey="attend-notify-hint-closed" title="通知をオンにしよう" body={`記録を忘れていたら、毎日${data.notify?.time ?? "18:00"}にお知らせします。`} go={go} />
+      )}
       <TodayCheck data={data} date={today} record={todayRec} saving={saving} send={send} go={go} />
       </div>
 
@@ -229,30 +233,28 @@ function RecentStrip({ data }: { data: UserData }) {
   );
 }
 
-const HINT_KEY = "attend-notify-hint-closed";
-
-// 通知がオフの人に、ホームで一度だけ案内する
-function NotifyHint({ data, go }: { data: UserData; go: (t: Tab) => void }) {
+// ホームで一度だけ出す案内（×で閉じたら二度と出さない）
+function Hint({ storageKey, title, body, go }: { storageKey: string; title: string; body: string; go: (t: Tab) => void }) {
   const [closed, setClosed] = useState(() => {
     try {
-      return typeof window === "undefined" || localStorage.getItem(HINT_KEY) === "1";
+      return typeof window === "undefined" || localStorage.getItem(storageKey) === "1";
     } catch {
       return true;
     }
   });
-  if (closed || data.notify?.enabled) return null;
+  if (closed) return null;
   const close = () => {
     try {
-      localStorage.setItem(HINT_KEY, "1");
+      localStorage.setItem(storageKey, "1");
     } catch {}
     setClosed(true);
   };
   return (
     <div className="flex items-center gap-3 rounded-xl border border-neon/40 bg-neon/5 px-4 py-3">
       <p className="flex-1 text-xs">
-        <span className="font-bold text-neon">通知をオンにしよう</span>
+        <span className="font-bold text-neon">{title}</span>
         <br />
-        記録を忘れていたら、毎日{data.notify?.time ?? "18:00"}にお知らせします。
+        {body}
       </p>
       <button type="button" onClick={() => go("settings")} className="rounded-lg bg-neon px-3 py-2 text-xs font-black text-ink">
         設定

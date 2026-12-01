@@ -115,3 +115,86 @@ export async function wasSent(id: string, date: string): Promise<boolean> {
   if (useRedis) return (await redis(["GET", sentKey(id)])) === date;
   return (await readNotifyFile()).sent[id] === date;
 }
+
+/* ---------- アカウント：ログインID → ユーザーID ---------- */
+const loginKey = (loginId: string) => `attendance:login:${loginId}`;
+const failKey = (loginId: string) => `attendance:loginfail:${loginId}`;
+const LOGIN_FILE = path.join(process.cwd(), "data", "logins.json");
+
+type LoginFile = { owners: Record<string, string>; fails: Record<string, { n: number; until: number }> };
+
+async function readLoginFile(): Promise<LoginFile> {
+  try {
+    return JSON.parse(await fs.readFile(LOGIN_FILE, "utf8")) as LoginFile;
+  } catch {
+    return { owners: {}, fails: {} };
+  }
+}
+async function writeLoginFile(f: LoginFile) {
+  await fs.mkdir(path.dirname(LOGIN_FILE), { recursive: true });
+  await fs.writeFile(LOGIN_FILE, JSON.stringify(f), "utf8");
+}
+
+// ログインIDを確保する。ほかの人が使っていれば false
+export async function claimLogin(loginId: string, id: string): Promise<boolean> {
+  checkId(id);
+  if (useRedis) {
+    if ((await redis(["SET", loginKey(loginId), id, "NX"])) === "OK") return true;
+    return (await redis(["GET", loginKey(loginId)])) === id;
+  }
+  const f = await readLoginFile();
+  if (f.owners[loginId] && f.owners[loginId] !== id) return false;
+  f.owners[loginId] = id;
+  await writeLoginFile(f);
+  return true;
+}
+
+export async function releaseLogin(loginId: string, id: string): Promise<void> {
+  if (useRedis) {
+    if ((await redis(["GET", loginKey(loginId)])) === id) await redis(["DEL", loginKey(loginId)]);
+    return;
+  }
+  const f = await readLoginFile();
+  if (f.owners[loginId] === id) delete f.owners[loginId];
+  await writeLoginFile(f);
+}
+
+export async function findLogin(loginId: string): Promise<string | null> {
+  if (useRedis) {
+    const v = await redis(["GET", loginKey(loginId)]);
+    return typeof v === "string" ? v : null;
+  }
+  return (await readLoginFile()).owners[loginId] ?? null;
+}
+
+// ログイン失敗の回数（15分で10回までに制限）
+const FAIL_LIMIT = 10;
+const FAIL_WINDOW = 15 * 60;
+
+export async function loginLocked(loginId: string): Promise<boolean> {
+  if (useRedis) return Number((await redis(["GET", failKey(loginId)])) ?? 0) >= FAIL_LIMIT;
+  const e = (await readLoginFile()).fails[loginId];
+  return !!e && e.until > Date.now() && e.n >= FAIL_LIMIT;
+}
+
+export async function recordLoginFail(loginId: string): Promise<void> {
+  if (useRedis) {
+    const n = Number(await redis(["INCR", failKey(loginId)]));
+    if (n === 1) await redis(["EXPIRE", failKey(loginId), FAIL_WINDOW]);
+    return;
+  }
+  const f = await readLoginFile();
+  const e = f.fails[loginId];
+  f.fails[loginId] = e && e.until > Date.now() ? { ...e, n: e.n + 1 } : { n: 1, until: Date.now() + FAIL_WINDOW * 1000 };
+  await writeLoginFile(f);
+}
+
+export async function clearLoginFails(loginId: string): Promise<void> {
+  if (useRedis) {
+    await redis(["DEL", failKey(loginId)]);
+    return;
+  }
+  const f = await readLoginFile();
+  delete f.fails[loginId];
+  await writeLoginFile(f);
+}
