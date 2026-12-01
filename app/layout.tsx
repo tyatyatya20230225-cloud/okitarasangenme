@@ -30,13 +30,13 @@ const tech = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: "しゅっせき育成 | 出席管理",
+  title: "Attend+ | 出席管理",
   description: "授業に出るとキャラが育つ、ゲーム感覚の出席管理アプリ",
-  applicationName: "しゅっせき育成",
+  applicationName: "Attend+",
   // iPhone の「ホーム画面に追加」用
   appleWebApp: {
     capable: true,
-    title: "しゅっせき育成",
+    title: "Attend+",
     statusBarStyle: "default",
   },
 };

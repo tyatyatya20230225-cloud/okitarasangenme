@@ -145,9 +145,10 @@ export default function AttendanceApp() {
         <ThemeButton />
       </div>
       <header className="mb-6 text-center">
-        <p className="font-tech text-[10px] font-bold tracking-[0.5em] text-neon">ATTENDANCE QUEST</p>
-        <h1 className="mt-1 bg-linear-to-r from-neon via-fg to-violet bg-clip-text font-display text-4xl tracking-wider text-transparent drop-shadow-[0_0_18px_rgba(34,228,255,0.35)]">
-          しゅっせき育成
+        <p className="text-[11px] font-bold tracking-[0.4em] text-neon">出席 × 育成</p>
+        <h1 className="mt-1 font-tech text-4xl font-black tracking-wider drop-shadow-[0_0_18px_rgba(34,228,255,0.35)]" aria-label="Attend+">
+          <span className="bg-linear-to-r from-fg to-violet bg-clip-text text-transparent">Attend</span>
+          <span className="text-neon">+</span>
         </h1>
       </header>
 
