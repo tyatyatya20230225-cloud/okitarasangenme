@@ -52,19 +52,64 @@ export function Stepper({
   onChange: (v: number) => void;
   unit?: string;
 }) {
+  // 入力中の文字（null = 入力していない）
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+
+  const commit = () => {
+    if (draft === null) return;
+    const n = parseInt(draft, 10);
+    if (Number.isFinite(n)) onChange(clamp(n));
+    setDraft(null);
+  };
+
+  const step = (d: number) => {
+    const base = draft !== null && draft !== "" ? clamp(parseInt(draft, 10)) : value;
+    const next = clamp(base + d);
+    onChange(next);
+    if (draft !== null) setDraft(String(next));
+  };
+
   const btn = "grid h-9 w-9 place-items-center rounded-lg border border-line bg-panel2 text-lg font-bold text-neon transition active:scale-90 disabled:opacity-25";
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm text-mute">{label}</span>
       <div className="flex items-center gap-2">
-        <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`${label}を減らす`}>
+        <button type="button" className={btn} disabled={value <= min} onClick={() => step(-1)} aria-label={`${label}を減らす`}>
           −
         </button>
-        <span className="w-16 text-center">
-          <span className="font-tech text-lg font-bold">{value}</span>
-          <span className="ml-0.5 text-xs text-mute">{unit}</span>
+        <span className="flex w-20 items-baseline justify-center">
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            aria-label={`${label}（${min}〜${max}）`}
+            value={draft ?? String(value)}
+            onFocus={(e) => {
+              setDraft(String(value));
+              e.target.select();
+            }}
+            onChange={(e) => {
+              // 全角数字も半角にして、数字だけ残す
+              const v = e.target.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+              setDraft(v.replace(/[^0-9]/g, "").slice(0, 4));
+            }}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              else if (e.key === "Escape") {
+                setDraft(null);
+                e.currentTarget.blur();
+              } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                e.preventDefault();
+                step(e.key === "ArrowUp" ? 1 : -1);
+              }
+            }}
+            className="w-12 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-center font-tech text-lg font-bold text-fg transition hover:border-line focus:border-neon focus:bg-ink/60 focus:outline-none"
+          />
+          <span className="text-xs text-mute">{unit}</span>
         </span>
-        <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`${label}を増やす`}>
+        <button type="button" className={btn} disabled={value >= max} onClick={() => step(1)} aria-label={`${label}を増やす`}>
           ＋
         </button>
       </div>
