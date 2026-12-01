@@ -6,6 +6,8 @@ import { DEFAULT_SETTINGS, emptyTimetable, type Settings, type UserData } from "
 import Character from "./Character";
 import SpeciesPicker from "./SpeciesPicker";
 import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
+import PresetPicker from "./PresetPicker";
+import { presetTimetable } from "@/lib/attendance/presets";
 import { RuleFields } from "./SettingsView";
 import { Card, Title, btnGhost, btnPrimary, inputCls } from "./parts";
 
@@ -31,6 +33,7 @@ export default function Setup({
     setSpeciesRaw(s);
   };
   const [tt, setTt] = useState<TimetableValue>({ timetable: emptyTimetable(DEFAULT_SETTINGS.periodsPerDay), periods: DEFAULT_SETTINGS.periodsPerDay });
+  const [presetId, setPresetId] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,8 +109,32 @@ export default function Setup({
           <Title right={<span className="text-xs text-mute">{filled}コマ入力済み</span>}>
             時間割を入力
           </Title>
+          <PresetPicker
+            selected={presetId}
+            onPick={(p) => {
+              setPresetId(p.id);
+              setTt({ timetable: presetTimetable(p), periods: p.periods });
+            }}
+          />
+          <div className="flex items-center gap-2 text-[11px] font-bold text-mute">
+            <span className="h-px flex-1 bg-line" />
+            {presetId ? "下で内容を確認・修正できます" : "または自分で入力する"}
+            <span className="h-px flex-1 bg-line" />
+          </div>
           <p className="-mt-2 text-xs text-mute">曜日を切りかえて、各時限の科目名を入れてください。同じ科目は同じ名前で入れると、科目別に集計されます。</p>
           <TimetableEditor value={tt} onChange={setTt} />
+          {filled > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setPresetId(null);
+                setTt({ timetable: emptyTimetable(DEFAULT_SETTINGS.periodsPerDay), periods: DEFAULT_SETTINGS.periodsPerDay });
+              }}
+              className="text-xs font-bold text-mute underline decoration-dotted"
+            >
+              白紙に戻して自分で入力する
+            </button>
+          )}
           <div className="grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => setStep(0)} className={btnGhost}>
               戻る

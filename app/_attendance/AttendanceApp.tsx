@@ -9,6 +9,8 @@ import SettingsView from "./SettingsView";
 import Setup from "./Setup";
 import Subjects from "./Subjects";
 import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
+import PresetPicker from "./PresetPicker";
+import { presetTimetable } from "@/lib/attendance/presets";
 import { Card, Icon, Title, btnPrimary, type Send } from "./parts";
 import { ThemeButton } from "./theme";
 
@@ -224,6 +226,15 @@ function TimetableTab({ data, saving, send }: { data: UserData; saving: boolean;
       <Card>
         <Title>時間割</Title>
         <p className="-mt-2 mb-4 text-xs text-mute">同じ科目は同じ名前で入れると、科目別の出席率にまとめて集計されます。</p>
+        <div className="mb-5">
+          <PresetPicker
+            onPick={(p) => {
+              const filled = tt.timetable.flat().some((s) => s.trim());
+              if (filled && !confirm(`今の時間割を「${p.label}」の時間割に置きかえますか？\n（「時間割を保存」を押すまでは確定しません）`)) return;
+              setTt({ timetable: presetTimetable(p), periods: p.periods });
+            }}
+          />
+        </div>
         <TimetableEditor value={tt} onChange={setTt} />
       </Card>
       <div className="md:flex md:items-center md:justify-end md:gap-4">
