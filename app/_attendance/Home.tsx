@@ -245,7 +245,8 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
   const isCancelled = (period: number) => cancelled.includes(period);
   const active = slots.filter((s) => !isCancelled(s.period));
   const done = slots.filter((s) => statusOf(s.period) || isCancelled(s.period)).length;
-  const allPresent = active.length > 0 && active.every((s) => statusOf(s.period) === "present");
+  // まだ押していないコマ（休講を除く）
+  const unrecorded = active.filter((s) => !statusOf(s.period));
 
   const save = (periods: PeriodRecord[], cancel: number[], message: string) =>
     send({ type: "record", date, periods: [...periods].sort((a, b) => a.period - b.period), cancelled: cancel }, message);
@@ -368,14 +369,15 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
             })}
           </ul>
 
-          {!allPresent && active.length > 0 && (
+          {/* 記録済みのコマ（遅刻・公欠など）は上書きせず、未記録のコマだけ出席にする */}
+          {unrecorded.length > 0 && (
             <button
               type="button"
               disabled={saving}
-              onClick={() => save(active.map((s) => ({ ...s, status: "present" as Status })), cancelled, "全コマ出席！ナイス")}
+              onClick={() => save([...recorded, ...unrecorded.map((s) => ({ ...s, status: "present" as Status }))], cancelled, unrecorded.length === active.length ? "全コマ出席！ナイス" : `残り${unrecorded.length}コマを出席で記録しました`)}
               className={`${btnPrimary} mt-3`}
             >
-              全部出席で記録{cancelled.length > 0 && "（休講を除く）"}
+              {unrecorded.length === active.length ? "全部出席で記録" : `残り${unrecorded.length}コマを出席で記録`}
             </button>
           )}
 
