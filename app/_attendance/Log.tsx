@@ -30,7 +30,7 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
         </label>
         {date &&
           (usePeriods ? (
-            <PeriodEditor key={date + JSON.stringify(rec)} slots={slots} initial={rec?.periods} saving={saving} onSave={(periods) => save({ periods })} submitLabel={rec ? "上書き保存" : "記録する"} />
+            <PeriodEditor key={date + JSON.stringify(rec)} slots={slots} initial={rec?.periods} initialCancelled={rec?.cancelled} saving={saving} onSave={(periods, cancelled) => save({ periods, cancelled })} submitLabel={rec ? "上書き保存" : "記録する"} />
           ) : (
             <>
               {slots.length === 0 && !rec && <p className="mb-3 text-xs text-mute">時間割ではこの日は授業なし。臨時の授業ならコマ数で記録できます。</p>}
@@ -55,8 +55,14 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${dayColor(r)}`} />
                 <span className="w-20 font-tech text-xs font-bold">{formatDate(r.date)}</span>
                 <span className="flex-1 text-xs text-mute">
-                  出席 <b className="font-tech text-fg">{r.total - r.absent}/{r.total}</b>
-                  {r.late > 0 && <> ・遅刻{r.late}</>}
+                  {r.total > 0 ? (
+                    <>
+                      出席 <b className="font-tech text-fg">{r.total - r.absent}/{r.total}</b>
+                      {r.late > 0 && <> ・遅刻{r.late}</>}
+                    </>
+                  ) : (
+                    "全部休講"
+                  )}
                 </span>
                 <button
                   type="button"
@@ -81,6 +87,9 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
               </div>
               {r.periods && (
                 <div className="mt-1.5 flex flex-wrap gap-1 pl-5">
+                  {(r.cancelled ?? []).length > 0 && (
+                    <span className="rounded border border-line bg-ink/60 px-1.5 py-0.5 text-[10px] text-mute">{r.cancelled!.join("・")}限 休講</span>
+                  )}
                   {r.periods.map((p) => (
                     <span key={p.period} className={`rounded border border-line bg-ink/60 px-1.5 py-0.5 text-[10px] ${STATUS_META[p.status].color}`}>
                       {p.period}.{p.subject.slice(0, 6)} {STATUS_META[p.status].short}

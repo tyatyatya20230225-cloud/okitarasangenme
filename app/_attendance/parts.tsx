@@ -16,6 +16,7 @@ export const STATUS_META: Record<Status | "cancel", { label: string; short: stri
   present: { label: "出席", short: "出", color: "text-volt", on: "bg-volt text-ink border-volt shadow-[0_0_12px_rgba(166,255,61,0.45)]" },
   late: { label: "遅刻", short: "遅", color: "text-amber", on: "bg-amber text-ink border-amber shadow-[0_0_12px_rgba(255,176,32,0.45)]" },
   absent: { label: "欠席", short: "欠", color: "text-hot", on: "bg-hot text-ink border-hot shadow-[0_0_12px_rgba(255,59,92,0.45)]" },
+  official: { label: "公欠", short: "公", color: "text-violet", on: "bg-violet text-ink border-violet" },
   cancel: { label: "休講", short: "休", color: "text-mute", on: "bg-mute text-ink border-mute" },
 };
 

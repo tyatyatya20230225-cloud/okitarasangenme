@@ -1,6 +1,6 @@
 import type { SpeciesId } from "./species";
 
-export type Status = "present" | "late" | "absent";
+export type Status = "present" | "late" | "absent" | "official"; // official = 公欠
 
 // 1コマ分の記録（休講のコマは記録しない）
 export type PeriodRecord = {
@@ -16,6 +16,7 @@ export type DayRecord = {
   absent: number; // 欠席したコマ数
   late: number; // 遅刻したコマ数（出席扱い。ただし設定で欠席に換算）
   periods?: PeriodRecord[]; // 時間割から記録した場合のコマごとの内訳
+  cancelled?: number[]; // 休講だった時限（午前で終わった日など）
 };
 
 // [曜日 0=日〜6=土][時限-1] = 科目名（空文字は授業なし）
@@ -28,6 +29,7 @@ export type Settings = {
   latePerAbsent: number; // 遅刻◯回で欠席1回。0 = 換算しない
   termWeeks: number; // 学期の授業週数（0 = 未設定）
   periodsPerDay: number; // 時間割の1日の最大時限
+  officialAs: "present" | "exclude"; // 公欠の扱い：出席扱い／計算に入れない
 };
 
 export type UserData = {
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   latePerAbsent: 3,
   termWeeks: 15,
   periodsPerDay: 5,
+  officialAs: "present",
 };
 
 export const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as const;

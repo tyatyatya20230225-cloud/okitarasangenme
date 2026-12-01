@@ -17,7 +17,7 @@ import {
   type Summary,
 } from "@/lib/attendance/calc";
 import { speciesInfo, normalizeSpecies } from "@/lib/attendance/species";
-import type { DayRecord, Status, UserData } from "@/lib/attendance/types";
+import type { DayRecord, PeriodRecord, Status, UserData } from "@/lib/attendance/types";
 import Character from "./Character";
 import RateGauge from "./RateGauge";
 import { Card, RateBar, RecordEditor, STATUS_META, Title, accentText, btnGhost, btnPrimary, rateColor, type Send } from "./parts";
@@ -116,6 +116,12 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
             <dd className="text-right font-tech font-bold text-hot">{s.absent}</dd>
             <dt className="text-mute">遅刻</dt>
             <dd className="text-right font-tech font-bold text-amber">{s.late}</dd>
+            {s.official > 0 && (
+              <>
+                <dt className="text-mute">公欠</dt>
+                <dd className="text-right font-tech font-bold text-violet">{s.official}</dd>
+              </>
+            )}
             {s.lateAsAbsent > 0 && <dd className="col-span-2 text-right text-[11px] text-mute">遅刻{s.lateAsAbsent * st.latePerAbsent}回→欠席{s.lateAsAbsent}</dd>}
           </dl>
         </div>
@@ -184,7 +190,7 @@ function Advice({ s, required }: { s: Summary; required: number }) {
 }
 
 export function dayColor(r: DayRecord | undefined): string {
-  if (!r) return "bg-line";
+  if (!r || r.total === 0) return "bg-line";
   if (r.absent >= r.total) return "bg-hot";
   if (r.absent > 0) return "bg-amber";
   if (r.late > 0) return "bg-amber/50";
@@ -223,24 +229,54 @@ function RecentStrip({ data }: { data: UserData }) {
 }
 
 const QUICK: Status[] = ["present", "late", "absent"];
+type Slot = { period: number; subject: string };
 
 // 今日の時間割をコマごとに並べ、押した瞬間に保存する
 function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; date: string; record?: DayRecord; saving: boolean; send: Send; go: (t: Tab) => void }) {
   const [extra, setExtra] = useState(false);
+  const [earlyOpen, setEarlyOpen] = useState(false);
   const recorded = record?.periods ?? [];
-  const slots = [...slotsOf(data.timetable, weekdayOf(date)), ...recorded.map(({ period, subject }) => ({ period, subject }))]
+  const cancelled = record?.cancelled ?? [];
+  const slots: Slot[] = [...slotsOf(data.timetable, weekdayOf(date)), ...recorded.map(({ period, subject }) => ({ period, subject }))]
     .filter((s, i, a) => a.findIndex((x) => x.period === s.period) === i)
     .sort((a, b) => a.period - b.period);
   const legacy = record && !record.periods;
   const statusOf = (period: number) => recorded.find((p) => p.period === period)?.status;
-  const allPresent = slots.length > 0 && slots.every((s) => statusOf(s.period) === "present");
+  const isCancelled = (period: number) => cancelled.includes(period);
+  const active = slots.filter((s) => !isCancelled(s.period));
+  const done = slots.filter((s) => statusOf(s.period) || isCancelled(s.period)).length;
+  const allPresent = active.length > 0 && active.every((s) => statusOf(s.period) === "present");
 
-  const tap = (slot: { period: number; subject: string }, status: Status) => {
+  const save = (periods: PeriodRecord[], cancel: number[], message: string) =>
+    send({ type: "record", date, periods: [...periods].sort((a, b) => a.period - b.period), cancelled: cancel }, message);
+
+  const tap = (slot: Slot, status: Status) => {
     const same = statusOf(slot.period) === status;
     const others = recorded.filter((p) => p.period !== slot.period);
-    const periods = (same ? others : [...others, { ...slot, status }]).sort((a, b) => a.period - b.period);
-    send({ type: "record", date, periods }, `${slot.period}限 ${slot.subject}：${same ? "取り消し" : STATUS_META[status].label}`);
+    save(same ? others : [...others, { ...slot, status }], cancelled.filter((n) => n !== slot.period), `${slot.period}限 ${slot.subject}：${same ? "取り消し" : STATUS_META[status].label}`);
   };
+
+  const toggleCancel = (slot: Slot) => {
+    const on = isCancelled(slot.period);
+    save(
+      recorded.filter((p) => p.period !== slot.period),
+      on ? cancelled.filter((n) => n !== slot.period) : [...cancelled, slot.period],
+      `${slot.period}限 ${slot.subject}：${on ? "休講を取り消し" : "休講"}`,
+    );
+  };
+
+  // ◯限で終わり：それより後のコマを休講にする
+  const endAt = (last: number) => {
+    const after = slots.filter((s) => s.period > last).map((s) => s.period);
+    save(
+      recorded.filter((p) => p.period <= last),
+      [...new Set([...cancelled.filter((n) => n <= last), ...after])],
+      `今日は${last}限で終わり。${after.length}コマを休講にしました`,
+    );
+    setEarlyOpen(false);
+  };
+
+  const lastPeriods = slots.slice(0, -1).map((s) => s.period);
 
   return (
     <Card>
@@ -249,8 +285,8 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
           <div className="text-right">
             <p className="font-tech text-xs text-mute">{formatDate(date)}</p>
             {slots.length > 0 && !legacy && (
-              <p className={`font-tech text-[11px] font-bold ${recorded.length === slots.length ? "text-volt" : "text-neon"}`}>
-                {recorded.length}/{slots.length} 記録済み
+              <p className={`text-[11px] font-bold ${done === slots.length ? "text-volt" : "text-neon"}`}>
+                {done}/{slots.length} 記録済み
               </p>
             )}
           </div>
@@ -275,48 +311,106 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
           <ul className="space-y-2.5">
             {slots.map((s) => {
               const cur = statusOf(s.period);
+              const off = isCancelled(s.period);
               return (
-                <li key={s.period} className={`rounded-xl border p-3 transition ${cur ? "border-line bg-ink/40" : "border-neon/30 bg-ink/70"}`}>
+                <li key={s.period} className={`rounded-xl border p-3 transition ${off ? "border-line bg-ink/30 opacity-60" : cur ? "border-line bg-ink/40" : "border-neon/30 bg-ink/70"}`}>
                   <div className="mb-2 flex items-center gap-2">
                     <span className="font-tech text-sm font-black text-neon">{s.period}</span>
                     <span className="text-[10px] text-mute">限</span>
-                    <span className="flex-1 truncate font-bold">{s.subject}</span>
-                    <span className={`text-xs font-black ${cur ? STATUS_META[cur].color : "text-mute"}`}>{cur ? `✔ ${STATUS_META[cur].label}` : "未記録"}</span>
+                    <span className={`flex-1 truncate font-bold ${off ? "line-through" : ""}`}>{s.subject}</span>
+                    <span className={`text-xs font-black ${!off && cur ? STATUS_META[cur].color : "text-mute"}`}>{off ? "休講" : cur ? `✔ ${STATUS_META[cur].label}` : "未記録"}</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {QUICK.map((st) => {
-                      const on = cur === st;
-                      return (
-                        <button
-                          key={st}
-                          type="button"
-                          disabled={saving}
-                          aria-pressed={on}
-                          onClick={() => tap(s, st)}
-                          className={`h-11 rounded-lg border text-sm font-black transition active:scale-95 disabled:opacity-60 ${
-                            on ? STATUS_META[st].on : `border-line bg-panel2 ${STATUS_META[st].color}`
-                          }`}
-                        >
-                          {STATUS_META[st].label}
-                        </button>
-                      );
-                    })}
+                  {!off && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {QUICK.map((st) => {
+                        const on = cur === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={saving}
+                            aria-pressed={on}
+                            onClick={() => tap(s, st)}
+                            className={`h-11 rounded-lg border text-sm font-black transition active:scale-95 disabled:opacity-60 ${
+                              on ? STATUS_META[st].on : `border-line bg-panel2 ${STATUS_META[st].color}`
+                            }`}
+                          >
+                            {STATUS_META[st].label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="mt-2 flex justify-end gap-2">
+                    {!off && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        aria-pressed={cur === "official"}
+                        onClick={() => tap(s, "official")}
+                        className={`rounded-md border px-3 py-1 text-xs font-bold transition disabled:opacity-60 ${cur === "official" ? STATUS_META.official.on : "border-line text-violet"}`}
+                      >
+                        公欠
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={saving}
+                      aria-pressed={off}
+                      onClick={() => toggleCancel(s)}
+                      className={`rounded-md border px-3 py-1 text-xs font-bold transition disabled:opacity-60 ${off ? "border-mute bg-mute text-ink" : "border-line text-mute"}`}
+                    >
+                      {off ? "休講を取り消す" : "休講"}
+                    </button>
                   </div>
                 </li>
               );
             })}
           </ul>
-          {!allPresent && (
+
+          {!allPresent && active.length > 0 && (
             <button
               type="button"
               disabled={saving}
-              onClick={() => send({ type: "record", date, periods: slots.map((s) => ({ ...s, status: "present" })) }, "全コマ出席！ナイス")}
+              onClick={() => save(active.map((s) => ({ ...s, status: "present" as Status })), cancelled, "全コマ出席！ナイス")}
               className={`${btnPrimary} mt-3`}
             >
-              全部出席で記録
+              全部出席で記録{cancelled.length > 0 && "（休講を除く）"}
             </button>
           )}
-          <p className="mt-3 text-center text-[11px] text-mute">押すとすぐ保存されます ／ もう一度押すと取り消し ／ 休講のコマは押さなくてOK</p>
+
+          {/* 早く終わった日 */}
+          {lastPeriods.length > 0 && (
+            <div className="mt-3">
+              {earlyOpen ? (
+                <div className="rounded-xl border border-line bg-ink/50 p-3">
+                  <p className="mb-2 text-xs font-bold">何限で終わりましたか？（それより後は休講になります）</p>
+                  <div className="flex flex-wrap gap-2">
+                    {lastPeriods.includes(3) && (
+                      <button type="button" disabled={saving} onClick={() => endAt(3)} className={`${btnGhost} border-neon/50 py-2 text-neon`}>
+                        午前で終わり（3限まで）
+                      </button>
+                    )}
+                    {lastPeriods
+                      .filter((n) => n !== 3)
+                      .map((n) => (
+                        <button key={n} type="button" disabled={saving} onClick={() => endAt(n)} className={`${btnGhost} py-2`}>
+                          {n}限まで
+                        </button>
+                      ))}
+                  </div>
+                  <button type="button" onClick={() => setEarlyOpen(false)} className="mt-2 text-xs font-bold text-mute">
+                    閉じる
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setEarlyOpen(true)} className={`${btnGhost} w-full`}>
+                  今日は早く終わった（午前のみ など）
+                </button>
+              )}
+            </div>
+          )}
+          <p className="mt-3 text-center text-[11px] text-mute">押すとすぐ保存されます ／ もう一度押すと取り消し</p>
         </>
       ) : extra ? (
         <>

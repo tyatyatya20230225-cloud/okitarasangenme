@@ -14,6 +14,28 @@ export function RuleFields({ value, onChange }: { value: Settings; onChange: (s:
       <Stepper label="必要な出席率" unit="%" value={value.requiredRate} min={50} max={100} onChange={(requiredRate) => onChange({ ...value, requiredRate })} />
       <Stepper label="遅刻◯回で欠席1回" unit="回" value={value.latePerAbsent} min={0} max={10} onChange={(latePerAbsent) => onChange({ ...value, latePerAbsent })} />
       <p className="-mt-2 text-right text-[10px] text-mute">0 = 遅刻を欠席に換算しない</p>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-mute">公欠の扱い</span>
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-ink/60 p-1">
+          {(
+            [
+              ["present", "出席扱い"],
+              ["exclude", "計算に入れない"],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={value.officialAs === k}
+              onClick={() => onChange({ ...value, officialAs: k })}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${value.officialAs === k ? "bg-neon text-ink" : "text-mute"}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="-mt-2 text-right text-[10px] text-mute">どちらでも公欠は欠席になりません。学校のルールに合わせてください</p>
       <Stepper label="学期の授業週数" unit="週" value={value.termWeeks} min={0} max={40} onChange={(termWeeks) => onChange({ ...value, termWeeks })} />
       <p className="-mt-2 text-right text-[10px] text-mute">「あと何コマ休めるか」の計算に使います（0 = 計算しない）</p>
       <Stepper label="臨時授業の標準コマ数" value={value.komaPerDay} min={1} max={12} onChange={(komaPerDay) => onChange({ ...value, komaPerDay })} />

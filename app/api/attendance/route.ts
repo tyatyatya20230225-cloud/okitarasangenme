@@ -6,7 +6,7 @@ import { countPeriods } from "@/lib/attendance/calc";
 import { DEFAULT_SETTINGS, withDefaults, type PeriodRecord, type Settings, type Status, type Timetable, type UserData } from "@/lib/attendance/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES: Status[] = ["present", "late", "absent"];
+const STATUSES: Status[] = ["present", "late", "absent", "official"];
 const MAX_PERIODS = 10;
 
 function int(v: unknown, min: number, max: number, fallback: number): number {
@@ -29,6 +29,7 @@ function readSettings(v: unknown, base: Settings): Settings {
     latePerAbsent: int(o.latePerAbsent, 0, 10, base.latePerAbsent),
     termWeeks: int(o.termWeeks, 0, 52, base.termWeeks),
     periodsPerDay: int(o.periodsPerDay, 1, MAX_PERIODS, base.periodsPerDay),
+    officialAs: o.officialAs === "exclude" || o.officialAs === "present" ? o.officialAs : base.officialAs,
   };
 }
 
@@ -51,6 +52,14 @@ function readPeriods(v: unknown): PeriodRecord[] {
     if (period && subject && status) byPeriod.set(period, { period, subject, status });
   }
   return [...byPeriod.values()].sort((a, b) => a.period - b.period);
+}
+
+// 休講の時限（記録したコマとは重ならないようにする）
+function readCancelled(v: unknown, periods: PeriodRecord[]): number[] {
+  if (!Array.isArray(v)) return [];
+  const used = new Set(periods.map((p) => p.period));
+  const list = v.map((n) => int(n, 1, MAX_PERIODS, 0)).filter((n) => n && !used.has(n));
+  return [...new Set(list)].sort((a, b) => a - b);
 }
 
 function bad(message: string, status = 400) {
@@ -102,8 +111,9 @@ export async function POST(req: NextRequest) {
       if (Array.isArray(body.periods)) {
         // 時間割からのコマごとの記録
         const periods = readPeriods(body.periods);
-        if (periods.length === 0) delete data.records[date];
-        else data.records[date] = { date, ...countPeriods(periods), periods };
+        const cancelled = readCancelled(body.cancelled, periods);
+        if (periods.length === 0 && cancelled.length === 0) delete data.records[date];
+        else data.records[date] = { date, ...countPeriods(periods), periods, ...(cancelled.length ? { cancelled } : {}) };
       } else {
         // コマ数だけの記録（時間割がない日）
         const total = int(body.total, 1, 12, current.komaPerDay);

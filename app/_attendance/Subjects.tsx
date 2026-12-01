@@ -88,6 +88,11 @@ export default function Subjects({ data, go }: { data: UserData; go: (t: Tab) =>
               <span>
                 遅刻 <b className="font-tech text-amber">{x.late}</b>
               </span>
+              {x.official > 0 && (
+                <span>
+                  公欠 <b className="font-tech text-violet">{x.official}</b>
+                </span>
+              )}
             </div>
             <p className={`mt-2 text-sm font-bold ${x.level === "danger" ? "text-hot" : x.level === "warn" ? "text-amber" : "text-fg"}`}>{message(x, st.requiredRate)}</p>
           </Card>

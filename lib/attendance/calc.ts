@@ -7,6 +7,7 @@ export type Summary = {
   absent: number; // 遅刻換算を含む実質の欠席コマ数
   rawAbsent: number;
   late: number;
+  official: number; // 公欠のコマ数
   lateAsAbsent: number;
   rate: number | null; // %
   canSkip: number | null; // 学期全体であと何コマ休めるか（マイナスならアウト）
@@ -48,7 +49,7 @@ export function hasTimetable(data: UserData): boolean {
 
 /* ---------- 出席率の計算（全体・科目共通） ---------- */
 
-type Counts = { total: number; rawAbsent: number; late: number };
+type Counts = { total: number; rawAbsent: number; late: number; official?: number };
 
 function judge(c: Counts, s: Settings, termTotal: number) {
   const lateAsAbsent = s.latePerAbsent > 0 ? Math.floor(c.late / s.latePerAbsent) : 0;
@@ -66,6 +67,25 @@ function judge(c: Counts, s: Settings, termTotal: number) {
   return { absent, attended, rate, lateAsAbsent, canSkip, needStreak };
 }
 
+// 1日分のコマ数を数える（公欠の扱いは設定による。休講は数えない）
+export function dayCounts(r: DayRecord, s: Settings) {
+  if (!r.periods) return { total: r.total, absent: r.absent, late: r.late, official: 0 };
+  let total = 0;
+  let absent = 0;
+  let late = 0;
+  let official = 0;
+  for (const p of r.periods) {
+    if (p.status === "official") {
+      official++;
+      if (s.officialAs === "exclude") continue;
+    }
+    total++;
+    if (p.status === "absent") absent++;
+    if (p.status === "late") late++;
+  }
+  return { total, absent, late, official };
+}
+
 export function summarize(data: UserData): Summary {
   const s = settingsOf(data);
   const recs = sortedRecords(data);
@@ -73,16 +93,20 @@ export function summarize(data: UserData): Summary {
   let total = 0;
   let rawAbsent = 0;
   let late = 0;
+  let official = 0;
   let xp = 0;
   let running = 0;
 
-  for (const r of recs) {
+  for (const rec of recs) {
+    const r = dayCounts(rec, s);
+    if (r.total === 0) continue; // 全部休講の日は数えない
     total += r.total;
     rawAbsent += r.absent;
     late += r.late;
+    official += r.official;
 
     const attended = r.total - r.absent;
-    const perfect = r.total > 0 && r.absent === 0 && r.late === 0;
+    const perfect = r.absent === 0 && r.late === 0;
     running = perfect ? running + 1 : 0;
 
     // 出席1コマ=10XP、遅刻は-3XP、皆勤日ボーナス+10、連続ボーナス最大+20
@@ -99,6 +123,7 @@ export function summarize(data: UserData): Summary {
     total,
     rawAbsent,
     late,
+    official,
     xp,
     streak: running,
     ...j,
@@ -112,6 +137,7 @@ export type SubjectStat = {
   attended: number;
   absent: number;
   late: number;
+  official: number;
   rate: number | null;
   canSkip: number | null;
   needStreak: number;
@@ -122,11 +148,15 @@ export function subjectStats(data: UserData): SubjectStat[] {
   const s = settingsOf(data);
   const weekly = weeklyCounts(data.timetable);
   const counts = new Map<string, Counts>();
-  for (const name of subjectNames(data)) counts.set(name, { total: 0, rawAbsent: 0, late: 0 });
+  for (const name of subjectNames(data)) counts.set(name, { total: 0, rawAbsent: 0, late: 0, official: 0 });
 
   for (const r of Object.values(data.records)) {
     for (const p of r.periods ?? []) {
       const c = counts.get(p.subject)!;
+      if (p.status === "official") {
+        c.official = (c.official ?? 0) + 1;
+        if (s.officialAs === "exclude") continue;
+      }
       c.total++;
       if (p.status === "absent") c.rawAbsent++;
       if (p.status === "late") c.late++;
@@ -142,7 +172,7 @@ export function subjectStats(data: UserData): SubjectStat[] {
       else if (j.rate < s.requiredRate + 5 || (j.canSkip !== null && j.canSkip <= 2)) level = "warn";
       else level = "ok";
     }
-    return { subject, weekly: w, total: c.total, late: c.late, attended: j.attended, absent: j.absent, rate: j.rate, canSkip: j.canSkip, needStreak: j.needStreak, level };
+    return { subject, weekly: w, total: c.total, late: c.late, official: c.official ?? 0, attended: j.attended, absent: j.absent, rate: j.rate, canSkip: j.canSkip, needStreak: j.needStreak, level };
   });
 
   const order = { danger: 0, warn: 1, ok: 2, none: 3 };
