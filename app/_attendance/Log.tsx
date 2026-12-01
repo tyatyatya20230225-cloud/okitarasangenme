@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatDate, settingsOf, slotsOf, sortedRecords, toDateStr, weekdayOf } from "@/lib/attendance/calc";
+import { specialDay } from "@/lib/attendance/calendar";
 import type { UserData } from "@/lib/attendance/types";
 import { dayColor } from "./Home";
 import PeriodEditor from "./PeriodEditor";
@@ -16,6 +17,7 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
   const slots = [...ttSlots, ...(rec?.periods ?? []).map(({ period, subject }) => ({ period, subject }))]
     .filter((s, i, a) => a.findIndex((x) => x.period === s.period) === i)
     .sort((a, b) => a.period - b.period);
+  const special = date ? specialDay(date, settingsOf(data).calendar) : null;
   const usePeriods = slots.length > 0 && !(rec && !rec.periods);
 
   const save = (body: Record<string, unknown>) => send({ type: "record", date, ...body }, `${formatDate(date)}を記録しました`);
@@ -28,6 +30,11 @@ export default function Log({ data, saving, send }: { data: UserData; saving: bo
           <span className="shrink-0">日付</span>
           <input type="date" value={date} max={toDateStr(new Date())} onChange={(e) => setDate(e.target.value)} className={`${inputCls} w-auto [color-scheme:dark]`} />
         </label>
+        {special && special.kind !== "note" && (
+          <p className="mb-3 rounded-lg border border-amber/50 bg-amber/10 px-3 py-2 text-xs font-bold text-amber">
+            この日は「{special.label}」です{special.kind === "off" ? "（お休み）" : "（ふだんの時間割なし）"}。授業があった場合だけ記録してください。
+          </p>
+        )}
         {date &&
           (usePeriods ? (
             <PeriodEditor key={date + JSON.stringify(rec)} slots={slots} initial={rec?.periods} initialCancelled={rec?.cancelled} saving={saving} onSave={(periods, cancelled) => save({ periods, cancelled })} submitLabel={rec ? "上書き保存" : "記録する"} />

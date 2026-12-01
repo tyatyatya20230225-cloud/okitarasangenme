@@ -59,3 +59,59 @@ export async function saveUser(data: UserData): Promise<void> {
   await fs.writeFile(tmp, text, "utf8");
   await fs.rename(tmp, file);
 }
+
+/* ---------- 通知：通知をオンにしている人の一覧と、その日に送ったかどうか ---------- */
+const NOTIFY_SET = "attendance:notify-users";
+const sentKey = (id: string) => `attendance:notified:${id}`;
+const NOTIFY_FILE = path.join(process.cwd(), "data", "notify.json");
+
+type NotifyFile = { users: string[]; sent: Record<string, string> };
+
+async function readNotifyFile(): Promise<NotifyFile> {
+  try {
+    return JSON.parse(await fs.readFile(NOTIFY_FILE, "utf8")) as NotifyFile;
+  } catch {
+    return { users: [], sent: {} };
+  }
+}
+async function writeNotifyFile(f: NotifyFile) {
+  await fs.mkdir(path.dirname(NOTIFY_FILE), { recursive: true });
+  await fs.writeFile(NOTIFY_FILE, JSON.stringify(f), "utf8");
+}
+
+export async function setNotifyUser(id: string, on: boolean): Promise<void> {
+  checkId(id);
+  if (useRedis) {
+    await redis([on ? "SADD" : "SREM", NOTIFY_SET, id]);
+    return;
+  }
+  const f = await readNotifyFile();
+  f.users = on ? [...new Set([...f.users, id])] : f.users.filter((u) => u !== id);
+  await writeNotifyFile(f);
+}
+
+export async function listNotifyUsers(): Promise<string[]> {
+  if (useRedis) return ((await redis(["SMEMBERS", NOTIFY_SET])) as string[]) ?? [];
+  return (await readNotifyFile()).users;
+}
+
+// 今日すでに送っていれば false。送っていなければ印をつけて true（2重送信を防ぐ）
+export async function markSent(id: string, date: string): Promise<boolean> {
+  checkId(id);
+  if (useRedis) {
+    const prev = await redis(["GETSET", sentKey(id), date]);
+    if (prev !== date) await redis(["EXPIRE", sentKey(id), 60 * 60 * 48]);
+    return prev !== date;
+  }
+  const f = await readNotifyFile();
+  if (f.sent[id] === date) return false;
+  f.sent[id] = date;
+  await writeNotifyFile(f);
+  return true;
+}
+
+export async function wasSent(id: string, date: string): Promise<boolean> {
+  checkId(id);
+  if (useRedis) return (await redis(["GET", sentKey(id)])) === date;
+  return (await readNotifyFile()).sent[id] === date;
+}

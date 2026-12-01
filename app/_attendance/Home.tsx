@@ -3,17 +3,16 @@
 import { useState } from "react";
 import {
   STAGE_LABEL,
+  dayProgress,
   formatDate,
   hasTimetable,
   levelInfo,
   moodOf,
   settingsOf,
-  slotsOf,
   stageOf,
   subjectStats,
   summarize,
   toDateStr,
-  weekdayOf,
   type Summary,
 } from "@/lib/attendance/calc";
 import { speciesInfo, normalizeSpecies } from "@/lib/attendance/species";
@@ -44,6 +43,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
   const now = new Date();
   const today = toDateStr(now);
   const todayRec = data.records[today];
+  const todayInfo = dayProgress(data, today);
   const risky = subjectStats(data).filter((x) => x.level === "danger" || x.level === "warn");
 
   return (
@@ -61,7 +61,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
         </Card>
       )}
 
-      {!todayRec && now.getHours() >= 15 && (
+      {!todayRec && todayInfo.slots.length > 0 && now.getHours() >= 15 && (
         <div className="rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 text-center text-sm font-bold text-neon">
           今日の出席をまだ記録していません
         </div>
@@ -69,6 +69,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
 
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <div className="space-y-4">
+      <NotifyHint data={data} go={go} />
       <TodayCheck data={data} date={today} record={todayRec} saving={saving} send={send} go={go} />
       </div>
 
@@ -97,7 +98,7 @@ export default function Home({ data, saving, send, go }: { data: UserData; savin
             {lv.current}/{lv.next}
           </span>
         </div>
-        <p className="mt-3 rounded-xl bg-panel2 px-3 py-2 text-sm">{speech(s, !!todayRec, mood)}</p>
+        <p className="mt-3 rounded-xl bg-panel2 px-3 py-2 text-sm">{speech(s, !!todayRec || todayInfo.slots.length === 0, mood)}</p>
       </Card>
 
       {/* 全体の出席率 */}
@@ -228,6 +229,41 @@ function RecentStrip({ data }: { data: UserData }) {
   );
 }
 
+const HINT_KEY = "attend-notify-hint-closed";
+
+// 通知がオフの人に、ホームで一度だけ案内する
+function NotifyHint({ data, go }: { data: UserData; go: (t: Tab) => void }) {
+  const [closed, setClosed] = useState(() => {
+    try {
+      return typeof window === "undefined" || localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      return true;
+    }
+  });
+  if (closed || data.notify?.enabled) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {}
+    setClosed(true);
+  };
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-neon/40 bg-neon/5 px-4 py-3">
+      <p className="flex-1 text-xs">
+        <span className="font-bold text-neon">通知をオンにしよう</span>
+        <br />
+        記録を忘れていたら、毎日{data.notify?.time ?? "18:00"}にお知らせします。
+      </p>
+      <button type="button" onClick={() => go("settings")} className="rounded-lg bg-neon px-3 py-2 text-xs font-black text-ink">
+        設定
+      </button>
+      <button type="button" onClick={close} aria-label="閉じる" className="px-1 text-lg leading-none text-mute">
+        ×
+      </button>
+    </div>
+  );
+}
+
 const QUICK: Status[] = ["present", "late", "absent"];
 type Slot = { period: number; subject: string };
 
@@ -237,9 +273,7 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
   const [earlyOpen, setEarlyOpen] = useState(false);
   const recorded = record?.periods ?? [];
   const cancelled = record?.cancelled ?? [];
-  const slots: Slot[] = [...slotsOf(data.timetable, weekdayOf(date)), ...recorded.map(({ period, subject }) => ({ period, subject }))]
-    .filter((s, i, a) => a.findIndex((x) => x.period === s.period) === i)
-    .sort((a, b) => a.period - b.period);
+  const { slots, special } = dayProgress(data, date);
   const legacy = record && !record.periods;
   const statusOf = (period: number) => recorded.find((p) => p.period === period)?.status;
   const isCancelled = (period: number) => cancelled.includes(period);
@@ -295,6 +329,10 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
       >
         今日の時間割
       </Title>
+
+      {special?.kind === "note" && slots.length > 0 && (
+        <p className="mb-3 rounded-lg border border-amber/50 bg-amber/10 px-3 py-2 text-xs font-bold text-amber">今日は{special.label}の日です</p>
+      )}
 
       {legacy ? (
         <div className="space-y-3">
@@ -423,7 +461,14 @@ function TodayCheck({ data, date, record, saving, send, go }: { data: UserData; 
         </>
       ) : (
         <div className="space-y-3 text-center">
-          <p className="text-sm text-mute">{hasTimetable(data) ? "時間割では、今日は授業がありません。" : "時間割を登録すると、ここに今日の授業が表示されます。"}</p>
+          {special && special.kind !== "note" ? (
+            <div className="py-2">
+              <p className="text-2xl font-black">{special.label}</p>
+              <p className="mt-1 text-sm text-mute">{special.kind === "off" ? "今日は学校がお休みです。ゆっくり休もう！" : "今日はふだんの時間割の授業はありません。"}</p>
+            </div>
+          ) : (
+            <p className="text-sm text-mute">{hasTimetable(data) ? "時間割では、今日は授業がありません。" : "時間割を登録すると、ここに今日の授業が表示されます。"}</p>
+          )}
           <button type="button" onClick={() => (hasTimetable(data) ? setExtra(true) : go("timetable"))} className={`${btnGhost} w-full`}>
             {hasTimetable(data) ? "臨時の授業を記録する" : "時間割を登録する"}
           </button>

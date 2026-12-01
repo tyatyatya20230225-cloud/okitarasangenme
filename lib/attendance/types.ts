@@ -1,4 +1,5 @@
 import type { SpeciesId } from "./species";
+import type { CalendarId } from "./calendar";
 
 export type Status = "present" | "late" | "absent" | "official"; // official = 公欠
 
@@ -30,7 +31,19 @@ export type Settings = {
   termWeeks: number; // 学期の授業週数（0 = 未設定）
   periodsPerDay: number; // 時間割の1日の最大時限
   officialAs: "present" | "exclude"; // 公欠の扱い：出席扱い／計算に入れない
+  calendar: CalendarId; // 年間スケジュール（休みの日は時間割を出さない）
 };
+
+// プッシュ通知の購読情報（端末ごと）
+export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+export type NotifySettings = {
+  enabled: boolean;
+  time: string; // "HH:MM"（日本時間）
+  subs: PushSub[];
+};
+
+export const DEFAULT_NOTIFY_TIME = "18:00";
 
 export type UserData = {
   id: string;
@@ -40,6 +53,7 @@ export type UserData = {
   timetable?: Timetable;
   settings: Settings;
   records: Record<string, DayRecord>;
+  notify?: NotifySettings;
   createdAt: string;
 };
 
@@ -51,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   termWeeks: 15,
   periodsPerDay: 5,
   officialAs: "present",
+  calendar: "r8-1",
 };
 
 export const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as const;

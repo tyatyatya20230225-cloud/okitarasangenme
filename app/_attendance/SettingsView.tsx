@@ -5,12 +5,33 @@ import { settingsOf } from "@/lib/attendance/calc";
 import { normalizeSpecies, type SpeciesId } from "@/lib/attendance/species";
 import type { Settings, UserData } from "@/lib/attendance/types";
 import SpeciesPicker from "./SpeciesPicker";
+import NotifySettings from "./NotifySettings";
+import { CALENDARS } from "@/lib/attendance/calendar";
 import { ThemeSelector } from "./theme";
 import { Card, Stepper, Title, btnGhost, btnPrimary, inputCls, type Send } from "./parts";
 
 export function RuleFields({ value, onChange }: { value: Settings; onChange: (s: Settings) => void }) {
   return (
     <div className="space-y-3">
+      <div>
+        <p className="mb-1.5 text-sm text-mute">年間スケジュール</p>
+        <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-ink/60 p-1">
+          {CALENDARS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={value.calendar === c.id}
+              onClick={() => onChange({ ...value, calendar: c.id })}
+              className={`rounded-md px-1 py-1.5 text-xs font-bold transition ${value.calendar === c.id ? "bg-neon text-ink" : "text-mute"}`}
+            >
+              {c.label.replace("R8 情報系 ", "")}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-right text-[10px] text-mute">
+          {value.calendar === "none" ? "祝日や長期休みでも時間割を表示します" : "R8 情報系の年間予定に合わせ、祝日・長期休み・試験の日は時間割を出しません"}
+        </p>
+      </div>
       <Stepper label="必要な出席率" unit="%" value={value.requiredRate} min={50} max={100} onChange={(requiredRate) => onChange({ ...value, requiredRate })} />
       <Stepper label="遅刻◯回で欠席1回" unit="回" value={value.latePerAbsent} min={0} max={10} onChange={(latePerAbsent) => onChange({ ...value, latePerAbsent })} />
       <p className="-mt-2 text-right text-[10px] text-mute">0 = 遅刻を欠席に換算しない</p>
@@ -73,6 +94,8 @@ export default function SettingsView({ data, saving, send, onLogout }: { data: U
       </div>
 
       <div className="space-y-4">
+
+      <NotifySettings data={data} saving={saving} send={send} />
 
       <Card>
         <Title>表示モード</Title>

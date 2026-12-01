@@ -1,4 +1,5 @@
 import { withDefaults, type DayRecord, type PeriodRecord, type Settings, type Timetable, type UserData } from "./types";
+import { isRegularDay, specialDay, type SpecialDay } from "./calendar";
 
 export type Summary = {
   days: number;
@@ -248,4 +249,28 @@ export function weekdayOf(dateStr: string): number {
 export function formatDate(dateStr: string): string {
   const [, m, d] = dateStr.split("-").map(Number);
   return `${m}/${d}（${WEEK[weekdayOf(dateStr)]}）`;
+}
+
+/* ---------- その日の授業と記録の状況（ホームと通知で共通） ---------- */
+export type DayProgress = {
+  special: SpecialDay | null; // 休み・行事の日
+  slots: { period: number; subject: string }[]; // その日のコマ（休み・行事の日はふだんの時間割を出さない）
+  done: number; // 記録済み（休講を含む）
+  attended: number; // 出席・遅刻・公欠
+  recorded: boolean; // その日の記録があるか
+};
+
+export function dayProgress(data: UserData, date: string): DayProgress {
+  const s = settingsOf(data);
+  const special = specialDay(date, s.calendar);
+  const rec = data.records[date];
+  const recorded = rec?.periods ?? [];
+  const cancelled = rec?.cancelled ?? [];
+  const base = isRegularDay(date, s) ? slotsOf(data.timetable, weekdayOf(date)) : [];
+  const slots = [...base, ...recorded.map(({ period, subject }) => ({ period, subject })), ...cancelled.map((period) => ({ period, subject: data.timetable?.[weekdayOf(date)]?.[period - 1]?.trim() || `${period}限` }))]
+    .filter((x, i, a) => a.findIndex((y) => y.period === x.period) === i)
+    .sort((a, b) => a.period - b.period);
+  const done = slots.filter((x) => recorded.some((p) => p.period === x.period) || cancelled.includes(x.period)).length;
+  const attended = recorded.filter((p) => p.status !== "absent").length;
+  return { special, slots, done, attended, recorded: !!rec };
 }

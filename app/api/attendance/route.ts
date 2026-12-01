@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "crypto";
-import { ID_RE, loadUser, saveUser } from "@/lib/attendance/store";
+import { ID_RE, loadUser, saveUser, setNotifyUser } from "@/lib/attendance/store";
+import { isCalendarId } from "@/lib/attendance/calendar";
+import { dailyMessage, nowJst, pushReady, sendPush } from "@/lib/attendance/notify";
 import { normalizeSpecies, speciesInfo } from "@/lib/attendance/species";
 import { countPeriods } from "@/lib/attendance/calc";
-import { DEFAULT_SETTINGS, withDefaults, type PeriodRecord, type Settings, type Status, type Timetable, type UserData } from "@/lib/attendance/types";
+import { DEFAULT_SETTINGS, withDefaults, DEFAULT_NOTIFY_TIME, type PeriodRecord, type PushSub, type Settings, type Status, type Timetable, type UserData } from "@/lib/attendance/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES: Status[] = ["present", "late", "absent", "official"];
@@ -30,6 +32,7 @@ function readSettings(v: unknown, base: Settings): Settings {
     termWeeks: int(o.termWeeks, 0, 52, base.termWeeks),
     periodsPerDay: int(o.periodsPerDay, 1, MAX_PERIODS, base.periodsPerDay),
     officialAs: o.officialAs === "exclude" || o.officialAs === "present" ? o.officialAs : base.officialAs,
+    calendar: isCalendarId(o.calendar) ? o.calendar : base.calendar,
   };
 }
 
@@ -60,6 +63,18 @@ function readCancelled(v: unknown, periods: PeriodRecord[]): number[] {
   const used = new Set(periods.map((p) => p.period));
   const list = v.map((n) => int(n, 1, MAX_PERIODS, 0)).filter((n) => n && !used.has(n));
   return [...new Set(list)].sort((a, b) => a - b);
+}
+
+const TIME_RE = /^([01]\d|2[0-3]):(00|15|30|45)$/;
+
+function readSub(v: unknown): PushSub | null {
+  const o = (v ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  const { endpoint } = o;
+  const p256dh = o.keys?.p256dh;
+  const auth = o.keys?.auth;
+  if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || endpoint.length > 1000) return null;
+  if (typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length > 200 || auth.length > 100) return null;
+  return { endpoint, keys: { p256dh, auth } };
 }
 
 function bad(message: string, status = 400) {
@@ -138,6 +153,32 @@ export async function POST(req: NextRequest) {
       data.settings = { ...current, periodsPerDay: int(body.periodsPerDay, 1, MAX_PERIODS, current.periodsPerDay) };
       data.timetable = readTimetable(body.timetable, data.settings.periodsPerDay);
       break;
+    }
+    case "notify": {
+      // 通知のオン・オフと時刻。subscription があればこの端末を登録する
+      const prev = data.notify ?? { enabled: false, time: DEFAULT_NOTIFY_TIME, subs: [] };
+      const time = typeof body.time === "string" && TIME_RE.test(body.time) ? body.time : prev.time;
+      let subs = prev.subs;
+      const sub = readSub(body.subscription);
+      if (sub) subs = [...subs.filter((x) => x.endpoint !== sub.endpoint), sub].slice(-5);
+      if (typeof body.removeEndpoint === "string") subs = subs.filter((x) => x.endpoint !== body.removeEndpoint);
+      const enabled = (typeof body.enabled === "boolean" ? body.enabled : prev.enabled) && subs.length > 0;
+      data.notify = { enabled, time, subs };
+      await setNotifyUser(data.id, enabled);
+      break;
+    }
+    case "testNotify": {
+      if (!pushReady) return bad("通知の準備ができていません（サーバーの設定が必要です）", 503);
+      const subs = data.notify?.subs ?? [];
+      if (subs.length === 0) return bad("この端末の通知がオンになっていません");
+      const msg = dailyMessage(data, nowJst().date) ?? { title: "Attend+ のテスト通知", body: "今日は授業がない日なので、本番の通知は届きません。" };
+      const { sent, gone } = await sendPush(subs, msg);
+      if (gone.length) {
+        data.notify = { ...data.notify!, subs: subs.filter((x) => !gone.includes(x.endpoint)) };
+        break;
+      }
+      if (sent === 0) return bad("通知を送れませんでした。通知をいったんオフにして、もう一度オンにしてください。", 502);
+      return NextResponse.json(data);
     }
     default:
       return bad("不明な操作です");
