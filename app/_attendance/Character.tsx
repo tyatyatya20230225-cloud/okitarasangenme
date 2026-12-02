@@ -251,8 +251,10 @@ function Kinkou({ stage, mood, accent }: P) {
       {/* 落ち込むと頭をかかえる */}
       {mood === "sad" && (
         <>
-          <path d="M124 142 L135 139 L128 98 L117 98 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-          <ellipse cx={116} cy={90} rx={11} ry={7} fill={SKIN} stroke={INK} strokeWidth={2.5} transform="rotate(-25 116 90)" />
+          {/* 肩 → ひじ（外側に張る）→ こめかみ に曲げた右腕 */}
+          <path d="M127 145 L150 124 L139 100" fill="none" stroke={INK} strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M127 145 L150 124 L139 100" fill="none" stroke={top} strokeWidth={8.5} strokeLinecap="round" strokeLinejoin="round" />
+          <ellipse cx={137} cy={95} rx={8} ry={7} fill={SKIN} stroke={INK} strokeWidth={2.5} transform="rotate(-20 137 95)" />
         </>
       )}
     </>
