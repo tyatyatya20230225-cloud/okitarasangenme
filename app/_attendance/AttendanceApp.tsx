@@ -8,6 +8,7 @@ import Home, { type Tab } from "./Home";
 import Log from "./Log";
 import SettingsView from "./SettingsView";
 import Setup from "./Setup";
+import Login from "./Login";
 import Subjects from "./Subjects";
 import TimetableEditor, { type TimetableValue } from "./TimetableEditor";
 import PresetPicker from "./PresetPicker";
@@ -17,7 +18,7 @@ import { ThemeButton } from "./theme";
 
 const KEY = "shusseki-user-id";
 
-type Status = "loading" | "setup" | "ready";
+type Status = "loading" | "login" | "setup" | "ready";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -108,13 +109,13 @@ export default function AttendanceApp() {
     (async () => {
       await Promise.resolve();
       const id = readId();
-      if (!id) return setStatus("setup");
+      if (!id) return setStatus("login");
       try {
         setData(await fetchUser(id));
         setStatus("ready");
       } catch {
         writeId(null);
-        setStatus("setup");
+        setStatus("login");
       }
     })();
   }, []);
@@ -168,7 +169,7 @@ export default function AttendanceApp() {
       <div className="absolute right-4 top-[calc(0.75rem+env(safe-area-inset-top))]">
         <ThemeButton />
       </div>
-      <header className={`mb-6 text-center ${splash ? "" : "app-enter"}`}>
+      <header className={`mb-6 text-center ${splash ? "" : "app-enter"} ${status === "login" ? "hidden" : ""}`}>
         <p className="text-[11px] font-bold tracking-[0.4em] text-neon">出席 × 育成</p>
         <h1 className="mt-1 font-tech text-4xl font-black tracking-wider drop-shadow-[0_0_10px_rgba(34,228,255,0.2)]" aria-label="Attend+">
           <span className="bg-linear-to-r from-fg to-violet bg-clip-text text-transparent">Attend</span>
@@ -198,9 +199,10 @@ export default function AttendanceApp() {
         </nav>
       )}
 
-      <main className={`w-full space-y-4 ${splash ? "" : "app-enter"} ${status === "ready" ? "max-w-md md:max-w-3xl lg:max-w-6xl" : "max-w-md md:max-w-xl"}`}>
+      <main className={`w-full space-y-4 ${splash ? "" : "app-enter"} ${status === "ready" ? "max-w-md md:max-w-3xl lg:max-w-6xl" : status === "login" ? "max-w-md md:my-auto md:max-w-4xl" : "max-w-md md:max-w-xl"}`}>
         {status === "loading" && <p className="py-20 text-center text-sm text-mute">読み込み中…</p>}
-        {status === "setup" && <Setup onDone={onReady} create={api} login={fetchUser} />}
+        {status === "login" && <Login onDone={(d) => { onReady(d); setToast(`おかえりなさい、${d.name}さん！`); }} post={api} openByCode={fetchUser} onNew={() => setStatus("setup")} />}
+        {status === "setup" && <Setup onDone={onReady} create={api} onBack={() => setStatus("login")} />}
         {status === "ready" && data && (
           <>
             {error && <p className="rounded-lg border border-hot/60 bg-hot/10 px-4 py-3 text-sm text-hot">{error}</p>}
@@ -217,7 +219,7 @@ export default function AttendanceApp() {
                 onLogout={() => {
                   writeId(null);
                   setData(null);
-                  setStatus("setup");
+                  setStatus("login");
                 }}
               />
             )}

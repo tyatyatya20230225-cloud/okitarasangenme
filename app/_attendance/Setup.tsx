@@ -17,13 +17,12 @@ const STEPS = ["キャラ", "時間割", "ルール"] as const;
 export default function Setup({
   onDone,
   create,
-  login,
+  onBack,
 }: {
   onDone: (d: UserData) => void;
   create: (body: Record<string, unknown>) => Promise<UserData>;
-  login: (code: string) => Promise<UserData>;
+  onBack: () => void;
 }) {
-  const [mode, setModeRaw] = useState<"new" | "code" | "login">("new");
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [makeAccount, setMakeAccount] = useState(true);
@@ -39,13 +38,8 @@ export default function Setup({
   const [tt, setTt] = useState<TimetableValue>({ timetable: emptyTimetable(DEFAULT_SETTINGS.periodsPerDay), periods: DEFAULT_SETTINGS.periodsPerDay });
   const [presetId, setPresetId] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const setMode = (m: "new" | "code" | "login") => {
-    setError("");
-    setModeRaw(m);
-  };
 
   async function run(fn: () => Promise<UserData>) {
     setBusy(true);
@@ -64,8 +58,7 @@ export default function Setup({
   return (
     <Card>
       {/* ステップ表示 */}
-      {mode === "new" && (
-        <div className="mb-5 flex items-center gap-1.5">
+      <div className="mb-5 flex items-center gap-1.5">
           {STEPS.map((s, i) => (
             <div key={s} className="flex-1">
               <div className={`h-1 rounded-full ${i <= step ? "bg-neon shadow-[0_0_8px_rgba(34,228,255,0.7)]" : "bg-line"}`} />
@@ -74,45 +67,11 @@ export default function Setup({
               </p>
             </div>
           ))}
-        </div>
-      )}
+      </div>
 
-      {error && !(mode === "new" && step === 2) && <p className="mb-3 rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
+      {error && step !== 2 && <p className="mb-3 rounded-lg border border-hot/60 bg-hot/10 px-3 py-2 text-sm text-hot">{error}</p>}
 
-      {mode === "login" ? (
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => create({ type: "login", loginId: loginId.trim(), password }));
-          }}
-        >
-          <Title>ログイン</Title>
-          <AccountFields loginId={loginId} password={password} onLoginId={setLoginId} onPassword={setPassword} newPassword={false} />
-          <button type="submit" disabled={busy || !loginId.trim() || !password} className={btnPrimary}>
-            {busy ? "ログイン中…" : "ログイン"}
-          </button>
-          <div className="flex justify-between text-xs font-bold text-mute">
-            <button type="button" onClick={() => setMode("new")}>
-              ‹ 新しくはじめる
-            </button>
-            <button type="button" onClick={() => setMode("code")}>
-              引き継ぎコードで開く
-            </button>
-          </div>
-        </form>
-      ) : mode === "code" ? (
-        <div className="space-y-3">
-          <Title>引き継ぎコードでログイン</Title>
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className={`${inputCls} font-mono text-xs`} />
-          <button type="button" disabled={busy || !code.trim()} onClick={() => run(() => login(code.trim().toLowerCase()))} className={btnPrimary}>
-            {busy ? "読み込み中…" : "データを開く"}
-          </button>
-          <button type="button" onClick={() => setMode("new")} className="w-full text-xs font-bold text-mute">
-            ‹ 新しくはじめる
-          </button>
-        </div>
-      ) : step === 0 ? (
+      {step === 0 ? (
         <div className="space-y-4">
           <Title>キャラを選ぼう</Title>
           <div className="mx-auto h-36 w-36">
@@ -130,15 +89,9 @@ export default function Setup({
           <button type="button" onClick={() => setStep(1)} className={btnPrimary}>
             次へ：時間割の入力
           </button>
-          <div className="rounded-xl border border-line bg-ink/40 p-3 text-center">
-            <p className="mb-2 text-xs text-mute">ほかの端末ですでに使っている人</p>
-            <button type="button" onClick={() => setMode("login")} className={`${btnGhost} w-full`}>
-              IDとパスワードでログイン
-            </button>
-            <button type="button" onClick={() => setMode("code")} className="mt-2 text-[11px] font-bold text-mute underline decoration-dotted">
-              引き継ぎコードで開く
-            </button>
-          </div>
+          <button type="button" onClick={onBack} className="w-full text-xs font-bold text-mute">
+            ‹ ログイン画面にもどる
+          </button>
         </div>
       ) : step === 1 ? (
         <div className="space-y-4">
