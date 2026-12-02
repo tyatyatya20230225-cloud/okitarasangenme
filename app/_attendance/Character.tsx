@@ -70,16 +70,30 @@ function Mouth({ mood, type = "smile" }: { mood: Mood; type?: MouthType }) {
   return <path d="M94 119 Q100 123 106 119" fill="none" stroke={INK} strokeWidth={3} strokeLinecap="round" />;
 }
 
-// 胴体・腕・足（top=上着の色）
-function Body({ top, pants, shoes = "#e9e9ee", hands = SKIN }: { top: string; pants: string; shoes?: string; hands?: string }) {
+// 下ろした腕（左側。右側は鏡に映して使う）
+function ArmDown({ top, hands }: { top: string; hands: string }) {
+  return (
+    <>
+      <path d="M72 141 L57 162 L66 168 L79 152 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      <circle cx={60} cy={167} r={5.5} fill={hands} stroke={INK} strokeWidth={2.5} />
+    </>
+  );
+}
+
+// 胴体・腕・足（top=上着の色）。rightArm=false のときは右腕を描かない（ポーズ用の腕を別に描く）
+function Body({ top, pants, shoes = "#e9e9ee", hands = SKIN, rightArm = true }: { top: string; pants: string; shoes?: string; hands?: string; rightArm?: boolean }) {
   return (
     <>
       <Pair>
         <rect x={80} y={162} width={17} height={11} fill={pants} stroke={INK} strokeWidth={3} />
         <ellipse cx={88} cy={176} rx={12} ry={5} fill={shoes} stroke={INK} strokeWidth={3} />
-        <path d="M72 141 L57 162 L66 168 L79 152 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
-        <circle cx={60} cy={167} r={5.5} fill={hands} stroke={INK} strokeWidth={2.5} />
       </Pair>
+      <ArmDown top={top} hands={hands} />
+      {rightArm && (
+        <g transform={MIRROR}>
+          <ArmDown top={top} hands={hands} />
+        </g>
+      )}
       <path d="M70 140 Q100 130 130 140 L134 166 L66 166 Z" fill={top} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
     </>
   );
@@ -119,7 +133,7 @@ function Masato({ stage, mood, accent }: P) {
       {stage === "adult" && <Cape fill="#3a0d1a" edge={accent} />}
       <path d="M56 112 C48 66 72 44 100 44 C130 44 154 66 146 114 L138 124 L134 98 L66 98 L62 124 Z" fill={hair} stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
       <path d="M80 132 Q100 144 120 132 L124 140 Q100 152 76 140 Z" fill={top} stroke={INK} strokeWidth={3} />
-      <Body top={top} pants="#9aa0a8" />
+      <Body top={top} pants="#9aa0a8" rightArm={mood !== "happy"} />
       <path d="M100 140 L100 166" stroke="#c9c9d2" strokeWidth={1.5} />
       {stage !== "baby" && <path d="M82 134 Q100 144 118 134 L116 142 Q100 152 84 142 Z" fill={accent} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />}
       {stage === "adult" && (
@@ -135,14 +149,13 @@ function Masato({ stage, mood, accent }: P) {
       <path d="M74 58 C86 48 116 48 128 58 C116 54 86 54 74 58 Z" fill="#7a5530" />
       <path d="M106 54 C102 68 92 80 78 90 M120 60 C114 70 110 74 104 76" fill="none" stroke="#b97a2e" strokeWidth={2} strokeLinecap="round" />
       {stage === "adult" && <path d="M126 62 C120 72 114 76 108 78" fill="none" stroke={accent} strokeWidth={2.5} strokeLinecap="round" />}
-      {stage === "kid" && <Dagger x={138} y={166} />}
-      {stage === "adult" && (
-        <>
-          <Dagger x={138} y={166} />
-          <Dagger x={62} y={166} flip />
-        </>
+      {/* 右手の短剣（ピースしている時は持たない） */}
+      {stage !== "baby" && mood !== "happy" && <Dagger x={138} y={166} />}
+      {stage === "adult" && <Dagger x={62} y={166} flip />}
+      {/* うれしい時は右腕を上げてピース */}
+      {mood === "happy" && (
+        <path d="M126 143 L136 139 L143 121 L131 117 Z" fill={top} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
       )}
-      {/* うれしい時はピース */}
       {mood === "happy" && (
         <path
           d="M132 118 L130 102 L134 101 L136 112 L138 98 L142 99 L140 114 Q142 120 136 122 Q131 123 132 118 Z"
@@ -201,7 +214,7 @@ function Kinkou({ stage, mood, accent }: P) {
         </g>
       )}
       <Curls list={CURLS} fill={hair} />
-      <Body top={top} pants="#9aa0a8" />
+      <Body top={top} pants="#9aa0a8" rightArm={mood !== "sad"} />
       <path d="M90 134 L100 150 L110 134 Z" fill="#16161b" />
       <path d="M100 150 L100 166" stroke="#7d838c" strokeWidth={1.5} />
       <path d="M86 134 Q90 152 100 160 Q110 152 114 134" fill="none" stroke={INK} strokeWidth={1.5} />
